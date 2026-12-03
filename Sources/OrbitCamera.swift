@@ -29,7 +29,9 @@ struct OrbitCamera {
     /// Frames the model from the starting angle so all of it fits the free part of the view and sits in its middle:
     /// `aspect` is width / height, `band` the share of the height left between the bars, `lift` how far (as a share
     /// of the half-height) the middle of that band sits above the view's middle.
-    mutating func frame(_ extent: Extent, aspect: Float, fovY: Float, band: Float = 1, lift: Float = 0) {
+    /// With `keepView`, the user's own angle, zoom and pan carry over to the new fit (after a rotation, say).
+    mutating func frame(_ extent: Extent, aspect: Float, fovY: Float, band: Float = 1, lift: Float = 0,
+                        keepView: Bool = false) {
         let yaw: Float = 0.45, pitch: Float = 0.2
         let radius = extent.radius
         let back = SIMD3<Float>(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw))
@@ -69,10 +71,17 @@ struct OrbitCamera {
             target += right * ((x.low + x.high) / 2) * distance + up * ((y.low + y.high) / 2 - lift * half) * distance
             distance = fit()
         }
+        let previous = home
         home = Pose(target: target, yaw: yaw, pitch: pitch, distance: distance)
-        pose = home
         distanceRange = (radius * 0.12)...(distance * 6)
-        stop()
+        if keepView {
+            pose.target += home.target - previous.target
+            pose.distance = min(max(pose.distance * home.distance / previous.distance, distanceRange.lowerBound),
+                                distanceRange.upperBound)
+        } else {
+            pose = home
+            stop()
+        }
     }
 
     mutating func stop() {

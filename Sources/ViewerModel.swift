@@ -38,7 +38,7 @@ import UIKit
     @ObservationIgnored var onThumbnail: ((UIImage) -> Void)?
     @ObservationIgnored var dark = false
 
-    @ObservationIgnored let view: SCNView
+    @ObservationIgnored let view: CanvasView
     @ObservationIgnored private let cameraNode = SCNNode()
     @ObservationIgnored private var stage: Stage.Nodes?
     @ObservationIgnored private var revealed = false
@@ -50,12 +50,11 @@ import UIKit
     @ObservationIgnored private var stillSince: CFTimeInterval?
     @ObservationIgnored private var touches = 0
     @ObservationIgnored private var pinchStart: Float = 1
-    @ObservationIgnored private var framedSize: CGSize = .zero
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private var stopped = false
 
     init() {
-        view = SCNView(frame: .zero, options: [SCNView.Option.preferredRenderingAPI.rawValue: SCNRenderingAPI.metal.rawValue])
+        view = CanvasView(frame: .zero, options: [SCNView.Option.preferredRenderingAPI.rawValue: SCNRenderingAPI.metal.rawValue])
         view.backgroundColor = .clear
         view.antialiasingMode = .multisampling4X
         view.preferredFramesPerSecond = 120
@@ -66,6 +65,7 @@ import UIKit
         driver.owner = self
         driver.install(on: view)
         view.delegate = driver
+        view.onLayout = { [weak self] in self?.viewResized() }
     }
 
     // MARK: Loading
@@ -114,11 +114,6 @@ import UIKit
             }
         }
         wake()
-        Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(900))
-            guard let self, let image = self.picture() else { return }
-            self.onThumbnail?(image)
-        }
     }
 
     fileprivate func fitPose(_ posed: Extent) {
@@ -140,13 +135,31 @@ import UIKit
         SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeOut)
         root.opacity = 1
         SCNTransaction.commit()
+        driver.reportNextFrame()
         wake()
     }
 
-    private func frameModel() {
+    /// The first frame drawn after the reveal: the model is on screen, so once the fade has run the picture is the
+    /// thumbnail. A heavy model may take a while to reach this point; a fixed delay would catch an empty view.
+    fileprivate func frameDrawn() {
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(450))
+            guard let self, !self.stopped, let image = self.picture() else { return }
+            self.onThumbnail?(image)
+        }
+    }
+
+    /// Rotation, Split View or a new safe area: frame again for the new shape, keeping the user's own view.
+    private func viewResized() {
+        guard stage != nil, !stopped else { return }
+        frameModel(keepView: true)
+        applyCamera()
+        wake()
+    }
+
+    private func frameModel(keepView: Bool = false) {
         let size = view.bounds.size
         let aspect = size.width > 0 && size.height > 0 ? Float(size.width / size.height) : 0.5
-        framedSize = size
         let fov = Float(cameraNode.camera?.fieldOfView ?? 32) * .pi / 180
         // Keep the model clear of the navigation bar above and the animation bar below.
         let height = Float(max(size.height, 1))
@@ -154,7 +167,7 @@ import UIKit
         let bottom = Float(view.safeAreaInsets.bottom) + (clips.isEmpty ? 24 : 120)
         let band = size.height > 0 ? max((height - top - bottom) / height, 0.4) : 0.7
         let lift = size.height > 0 ? (bottom - top) / height : 0
-        orbit.frame(extent, aspect: aspect, fovY: fov, band: band, lift: lift)
+        orbit.frame(extent, aspect: aspect, fovY: fov, band: band, lift: lift, keepView: keepView)
     }
 
     func stop() {
@@ -243,10 +256,6 @@ import UIKit
         let now = link.timestamp
         let dt = lastTimestamp == 0 ? 1.0 / 60 : min(now - lastTimestamp, 1.0 / 15)
         lastTimestamp = now
-
-        if view.bounds.size != framedSize, view.bounds.width > 0, framedSize.width == 0 {
-            frameModel()   // the view had no size yet when the model arrived
-        }
 
         var moving = orbit.step(Float(dt), autoRotate: autoRotate, touching: touches > 0)
         if playing, !scrubbing, duration > 0 {
@@ -350,14 +359,22 @@ import UIKit
 /// Target for the gestures and the display link, so neither keeps the model alive.
 private final class Driver: NSObject, UIGestureRecognizerDelegate, SCNSceneRendererDelegate {
     weak var owner: ViewerModel?
-    private let pose = PoseRequest()
+    private let pose = OneShot<SCNNode>()
+    private let frame = OneShot<Bool>()
 
-    func measurePose(of root: SCNNode) { pose.request(root) }
+    /// The first frame after the ask is skipped: it may have been prepared before the clip was attached.
+    func measurePose(of root: SCNNode) { pose.arm(root, skipping: 1) }
+    func reportNextFrame() { frame.arm(true) }
 
     /// Runs on SceneKit's render thread, where the presentation tree holds the pose just applied.
     nonisolated func renderer(_ renderer: any SCNSceneRenderer, didApplyAnimationsAtTime time: TimeInterval) {
         guard let root = pose.take(), let extent = Extent.of(root, posed: true) else { return }
         Task { @MainActor [weak self] in self?.owner?.fitPose(extent) }
+    }
+
+    nonisolated func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+        guard frame.take() != nil else { return }
+        Task { @MainActor [weak self] in self?.owner?.frameDrawn() }
     }
 
     func install(on view: UIView) {
@@ -392,29 +409,47 @@ private final class Driver: NSObject, UIGestureRecognizerDelegate, SCNSceneRende
     }
 }
 
-/// Asks the render thread to measure the model once. The first frame after the ask is skipped: it may have been
-/// prepared before the clip was attached.
-nonisolated private final class PoseRequest: @unchecked Sendable {
+/// A value handed to SceneKit's render thread once, after it has drawn `skipping` frames.
+nonisolated private final class OneShot<Value>: @unchecked Sendable {
     private let lock = NSLock()
-    private var root: SCNNode?
+    private var value: Value?
     private var skip = 0
 
-    func request(_ root: SCNNode) {
+    func arm(_ value: Value, skipping frames: Int = 0) {
         lock.withLock {
-            self.root = root
-            skip = 1
+            self.value = value
+            skip = frames
         }
     }
 
-    func take() -> SCNNode? {
+    func take() -> Value? {
         lock.withLock {
-            guard let pending = root else { return nil }
+            guard let pending = value else { return nil }
             if skip > 0 {
                 skip -= 1
                 return nil
             }
-            root = nil
+            value = nil
             return pending
         }
+    }
+}
+
+/// The 3D view. Tells its owner when its size or safe area changes, so the model can be framed again.
+final class CanvasView: SCNView {
+    var onLayout: (() -> Void)?
+    private var laidOut: (size: CGSize, insets: UIEdgeInsets)?
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        if let last = laidOut, last.size == bounds.size, last.insets == safeAreaInsets { return }
+        laidOut = (bounds.size, safeAreaInsets)
+        onLayout?()
     }
 }

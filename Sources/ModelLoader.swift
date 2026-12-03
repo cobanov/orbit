@@ -190,10 +190,18 @@ nonisolated struct Extent: Sendable {
         var low = SIMD3<Float>(repeating: .infinity)
         var high = SIMD3<Float>(repeating: -.infinity)
         var points: [SIMD3<Float>] = []
+        // Thinned as they come, so a file with thousands of parts never holds millions of points.
+        var every = 1, seen = 0
         func add(_ point: SIMD3<Float>) {
             low = simd_min(low, point)
             high = simd_max(high, point)
+            seen += 1
+            guard seen % every == 0 else { return }
             points.append(point)
+            if points.count >= 40_000 {
+                points = Swift.stride(from: 0, to: points.count, by: 2).map { points[$0] }
+                every *= 2
+            }
         }
         root.enumerateHierarchy { node, _ in
             if node.name?.hasPrefix("orbit.") == true { return }

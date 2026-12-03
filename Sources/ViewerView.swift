@@ -71,6 +71,11 @@ struct ViewerView: View {
             library.touch(source)
             await viewer.load(source)
             #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-landscape") {
+                try? await Task.sleep(for: .seconds(2))
+                let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
+                scene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+            }
             if ProcessInfo.processInfo.arguments.contains("-info") {
                 try? await Task.sleep(for: .seconds(1))
                 showInfo = true

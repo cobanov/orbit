@@ -24,8 +24,19 @@ struct ModelItem: Codable, Identifiable, Hashable {
     var name: String
     var fileName: String
     var size: Int64
-    var addedAt: Date
     var openedAt: Date
+}
+
+nonisolated enum ImportError: LocalizedError {
+    case separateFiles
+
+    var errorDescription: String? {
+        switch self {
+        case .separateFiles:
+            "This .gltf keeps its data in separate files (a .bin and images), and orbit opens only files that hold "
+                + "everything. Open the .glb version instead."
+        }
+    }
 }
 
 /// Every file opened in orbit is copied here, so it opens again in a tap even after the original moves.
@@ -36,12 +47,13 @@ struct ModelItem: Codable, Identifiable, Hashable {
     @ObservationIgnored private let root: URL
     @ObservationIgnored private let thumbnails: URL
     @ObservationIgnored private let indexURL: URL
+    @ObservationIgnored private var decoded: [URL: UIImage] = [:]
 
-    init() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        root = support.appendingPathComponent("Models", isDirectory: true)
-        thumbnails = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Thumbnails", isDirectory: true)
+    /// `root` and `thumbnails` are only passed by tests.
+    init(root: URL = URL.applicationSupportDirectory.appendingPathComponent("Models", isDirectory: true),
+         thumbnails: URL = URL.cachesDirectory.appendingPathComponent("Thumbnails", isDirectory: true)) {
+        self.root = root
+        self.thumbnails = thumbnails
         indexURL = root.appendingPathComponent("index.json")
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: thumbnails, withIntermediateDirectories: true)
@@ -57,10 +69,6 @@ struct ModelItem: Codable, Identifiable, Hashable {
         ModelSource(url: fileURL(item), name: item.name, libraryID: item.id)
     }
 
-    func item(for source: ModelSource) -> ModelItem? {
-        items.first { $0.id == source.libraryID }
-    }
-
     private func folder(_ id: UUID) -> URL { root.appendingPathComponent(id.uuidString, isDirectory: true) }
     private func fileURL(_ item: ModelItem) -> URL { folder(item.id).appendingPathComponent(item.fileName) }
 
@@ -72,19 +80,23 @@ struct ModelItem: Codable, Identifiable, Hashable {
         let size: Int64
     }
 
-    /// Copies a file the user picked or shared into the library and returns its entry; opening the same file again
-    /// returns the copy made the first time.
+    /// Copies a file the user picked or shared into the library and returns its entry. A file with the same name and
+    /// size as one already there takes its place in the list: it may be a new export whose size didn't change, so the
+    /// fresh copy replaces the old one rather than being thrown away.
     func importFile(_ url: URL) async throws -> ModelItem {
         let staged = try await Self.stage(url, root: root)
         if let index = items.firstIndex(where: { $0.fileName == staged.fileName && $0.size == staged.size }) {
-            try? FileManager.default.removeItem(at: folder(staged.id))
+            let fresh = folder(staged.id).appendingPathComponent(staged.fileName)
+            defer { try? FileManager.default.removeItem(at: folder(staged.id)) }
+            _ = try FileManager.default.replaceItemAt(fileURL(items[index]), withItemAt: fresh)
+            dropThumbnail(source(items[index]))
             items[index].openedAt = .now
             save()
             return items[index]
         }
         let name = (staged.fileName as NSString).deletingPathExtension
         let item = ModelItem(id: staged.id, name: name.isEmpty ? staged.fileName : name, fileName: staged.fileName,
-                             size: staged.size, addedAt: .now, openedAt: .now)
+                             size: staged.size, openedAt: .now)
         items.append(item)
         save()
         return item
@@ -110,10 +122,29 @@ struct ModelItem: Codable, Identifiable, Hashable {
             try? FileManager.default.removeItem(at: folder)
             throw failure
         }
-        // "Open in…" from Mail and others drops a copy in our Inbox; it is ours to tidy away.
-        if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
+        if destination.pathExtension.lowercased() == "gltf", needsSeparateFiles(destination) {
+            try? FileManager.default.removeItem(at: folder)
+            throw ImportError.separateFiles
+        }
+        // "Open in…" from Mail and others drops a copy in our own Inbox; that copy is ours to tidy away. Only ours:
+        // an Inbox folder elsewhere (iCloud Drive/Documents/Inbox, another app's) holds the user's files.
+        let inbox = URL.documentsDirectory.appendingPathComponent("Inbox", isDirectory: true)
+        if url.resolvingSymlinksInPath().path.hasPrefix(inbox.resolvingSymlinksInPath().path + "/") {
+            try? FileManager.default.removeItem(at: url)
+        }
         let size = (try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
         return Staged(id: id, fileName: url.lastPathComponent, size: size)
+    }
+
+    /// Whether a .gltf points to buffers or images outside itself, which the copy doesn't bring along.
+    private nonisolated static func needsSeparateFiles(_ url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        let entries = ((json["buffers"] as? [[String: Any]]) ?? []) + ((json["images"] as? [[String: Any]]) ?? [])
+        return entries.contains { entry in
+            guard let uri = entry["uri"] as? String else { return false }
+            return !uri.hasPrefix("data:")
+        }
     }
 
     func touch(_ source: ModelSource) {
@@ -123,14 +154,20 @@ struct ModelItem: Codable, Identifiable, Hashable {
     }
 
     func remove(_ item: ModelItem) {
-        try? FileManager.default.removeItem(at: folder(item.id))
-        try? FileManager.default.removeItem(at: thumbnailURL(source(item)))
+        deleteFiles(item)
         items.removeAll { $0.id == item.id }
         save()
     }
 
     func removeAll() {
-        for item in items { remove(item) }
+        items.forEach(deleteFiles)
+        items = []
+        save()
+    }
+
+    private func deleteFiles(_ item: ModelItem) {
+        try? FileManager.default.removeItem(at: folder(item.id))
+        dropThumbnail(source(item))
     }
 
     private func save() {
@@ -146,9 +183,21 @@ struct ModelItem: Codable, Identifiable, Hashable {
         return thumbnails.appendingPathComponent("\(key).jpg")
     }
 
+    /// Decoded once and kept: the list asks for every visible row on every redraw.
     func thumbnail(for source: ModelSource) -> UIImage? {
         _ = thumbnailVersion
-        return UIImage(contentsOfFile: thumbnailURL(source).path)
+        let url = thumbnailURL(source)
+        if let image = decoded[url] { return image }
+        let image = UIImage(contentsOfFile: url.path)
+        decoded[url] = image
+        return image
+    }
+
+    private func dropThumbnail(_ source: ModelSource) {
+        let url = thumbnailURL(source)
+        try? FileManager.default.removeItem(at: url)
+        decoded[url] = nil
+        thumbnailVersion += 1
     }
 
     func saveThumbnail(_ image: UIImage, for source: ModelSource) {
@@ -163,7 +212,9 @@ struct ModelItem: Codable, Identifiable, Hashable {
                                   width: image.size.width * 240 / side, height: image.size.height * 240 / side))
         }
         guard let data = square.jpegData(compressionQuality: 0.85) else { return }
-        try? data.write(to: thumbnailURL(source), options: .atomic)
+        let url = thumbnailURL(source)
+        try? data.write(to: url, options: .atomic)
+        decoded[url] = square
         thumbnailVersion += 1
     }
 }
