@@ -1,0 +1,76 @@
+name: Orbit
+options:
+  bundleIdPrefix: dev.cobanov
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  GLTFKit2:
+    url: https://github.com/warrenm/GLTFKit2
+    exactVersion: 0.5.15
+settings:
+  base:
+    DEVELOPMENT_TEAM: 6U58AKY6F8
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Orbit:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Sources
+    dependencies:
+      - package: GLTFKit2
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: orbit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations:
+          [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown,
+           UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad:
+          [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown,
+           UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        # .glb and .gltf open in orbit from Files, Mail, AirDrop and every share sheet.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: glTF Binary
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Default
+            LSItemContentTypes: [org.khronos.glb]
+          - CFBundleTypeName: glTF
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Default
+            LSItemContentTypes: [org.khronos.gltf]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: org.khronos.glb
+            UTTypeDescription: glTF Binary
+            UTTypeConformsTo: [public.data, public.3d-content]
+            UTTypeTagSpecification:
+              public.filename-extension: [glb]
+              public.mime-type: [model/gltf-binary]
+          - UTTypeIdentifier: org.khronos.gltf
+            UTTypeDescription: glTF
+            UTTypeConformsTo: [public.data, public.3d-content]
+            UTTypeTagSpecification:
+              public.filename-extension: [gltf]
+              public.mime-type: [model/gltf+json]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.orbit
+        TARGETED_DEVICE_FAMILY: "1,2"
+        PRODUCT_NAME: Orbit
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
