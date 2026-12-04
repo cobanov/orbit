@@ -44,11 +44,11 @@ struct LibraryTests {
     }
 }
 
-/// The bundled Fox, framed for an iPhone in portrait with the animation bar showing: all of it must land inside the
+/// The bundled robot, framed for an iPhone in portrait with the animation bar showing: all of it must land inside the
 /// free band of the view.
 @MainActor
-@Test func foxFitsTheFreePartOfTheView() async throws {
-    let url = try #require(Bundle.main.url(forResource: "Fox", withExtension: "glb"))
+@Test func sampleFitsTheFreePartOfTheView() async throws {
+    let url = try #require(Bundle.main.url(forResource: "Robot", withExtension: "glb"))
     let model = try await ModelLoader.load(url) { _ in }
     let fov: Float = 32 * .pi / 180, aspect: Float = 440.0 / 956.0, band: Float = 0.7, lift: Float = 0.1
     var camera = OrbitCamera()

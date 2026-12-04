@@ -44,6 +44,9 @@ import UIKit
     @ObservationIgnored private var revealed = false
     @ObservationIgnored private var orbit = OrbitCamera()
     @ObservationIgnored private var extent = Extent(min: -.one, max: .one, points: [])
+    /// Moments of the first clip still to be measured before the model is shown, and what they have measured so far.
+    @ObservationIgnored private var samples: [Double] = []
+    @ObservationIgnored private var sampled: Extent?
     @ObservationIgnored private let driver = Driver()
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var lastTimestamp: CFTimeInterval = 0
@@ -104,26 +107,47 @@ import UIKit
             reveal()
         } else {
             select(0)
-            playing = true
-            // A rigged or animated model can stand quite differently in its first frame than at rest: measure it
-            // once SceneKit has applied that frame. If no frame comes, show it as framed at rest.
-            driver.measurePose(of: scene.rootNode)
+            // An animated model can move far outside the shape it has at rest, and its first frame alone doesn't
+            // show how far (a turning head, a swinging tail). While it is hidden, measure it at a few moments across
+            // the first clip and frame them all. If SceneKit draws no frames, it is shown as framed at rest.
+            let count = duration > 0 ? 8 : 1
+            samples = (0..<count).map { duration * Double($0) / Double(count) }
+            measureNextSample()
             Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(600))
-                self?.reveal()
+                try? await Task.sleep(for: .milliseconds(1500))
+                self?.finishSampling()
             }
         }
         wake()
     }
 
-    fileprivate func fitPose(_ posed: Extent) {
+    private func measureNextSample() {
+        guard let root = view.scene?.rootNode, let next = samples.first else { return }
+        view.sceneTime = next
+        driver.measurePose(of: root)
+        wake()
+    }
+
+    fileprivate func measured(_ posed: Extent) {
+        guard !revealed, !stopped, !samples.isEmpty else { return }
+        samples.removeFirst()
+        sampled = sampled.map { $0.union(posed) } ?? posed
+        if samples.isEmpty { finishSampling() } else { measureNextSample() }
+    }
+
+    private func finishSampling() {
         guard !revealed, !stopped else { return }
-        extent = posed
-        if let stage, let lens = cameraNode.camera {
-            Stage.fit(stage, lens: lens, center: posed.center, radius: posed.radius, floorY: posed.min.y)
+        samples = []
+        if let sampled {
+            extent = sampled
+            if let stage, let lens = cameraNode.camera {
+                Stage.fit(stage, lens: lens, center: sampled.center, radius: sampled.radius, floorY: sampled.min.y)
+            }
+            frameModel()
+            applyCamera()
         }
-        frameModel()
-        applyCamera()
+        seek(0)
+        playing = true
         reveal()
     }
 
@@ -362,14 +386,14 @@ private final class Driver: NSObject, UIGestureRecognizerDelegate, SCNSceneRende
     private let pose = OneShot<SCNNode>()
     private let frame = OneShot<Bool>()
 
-    /// The first frame after the ask is skipped: it may have been prepared before the clip was attached.
+    /// The first frame after the ask is skipped: it may have been prepared before the new time was set.
     func measurePose(of root: SCNNode) { pose.arm(root, skipping: 1) }
     func reportNextFrame() { frame.arm(true) }
 
     /// Runs on SceneKit's render thread, where the presentation tree holds the pose just applied.
     nonisolated func renderer(_ renderer: any SCNSceneRenderer, didApplyAnimationsAtTime time: TimeInterval) {
         guard let root = pose.take(), let extent = Extent.of(root, posed: true) else { return }
-        Task { @MainActor [weak self] in self?.owner?.fitPose(extent) }
+        Task { @MainActor [weak self] in self?.owner?.measured(extent) }
     }
 
     nonisolated func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {

@@ -1,0 +1,9 @@
+{
+  // orbit's website: static files only, served from Cloudflare Workers at orbit.cobanov.dev.
+  // The App Store listing and the app's Settings point here for privacy and support.
+  //   cd www && wrangler deploy
+  "name": "orbit-www",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./", "not_found_handling": "404-page" },
+  "routes": [{ "pattern": "orbit.cobanov.dev", "custom_domain": true }]
+}

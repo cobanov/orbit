@@ -52,7 +52,7 @@ struct HomeView: View {
 
                 Section {
                     NavigationLink(value: ModelSource.sample) {
-                        ModelRow(title: "Fox", detail: "Sample · 3 animations",
+                        ModelRow(title: "Robot", detail: "Sample · 3 animations",
                                  thumbnail: library.thumbnail(for: .sample))
                     }
                 } header: {

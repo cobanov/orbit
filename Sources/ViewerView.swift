@@ -71,6 +71,13 @@ struct ViewerView: View {
             library.touch(source)
             await viewer.load(source)
             #if DEBUG
+            let arguments = ProcessInfo.processInfo.arguments
+            if let i = arguments.firstIndex(of: "-clip"), i + 1 < arguments.count, let clip = Int(arguments[i + 1]) {
+                try? await Task.sleep(for: .seconds(1))
+                viewer.select(clip)
+            }
+            if arguments.contains("-skeleton") { viewer.skeleton = true }
+            if arguments.contains("-wireframe") { viewer.wireframe = true }
             if ProcessInfo.processInfo.arguments.contains("-landscape") {
                 try? await Task.sleep(for: .seconds(2))
                 let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
@@ -270,7 +277,9 @@ struct SettingsView: View {
                 }
                 Section("About") {
                     LabeledContent("Version", value: version)
-                    Text("Fox sample: model by PixelMannen (CC0), rig and animation by @tomkranis (CC BY 4.0), glTF by @AsoboStudio and @scurest. glTF loading by GLTFKit2 (MIT).")
+                    Link("Privacy Policy", destination: URL(string: "https://orbit.cobanov.dev/privacy")!)
+                    Link("Support", destination: URL(string: "https://orbit.cobanov.dev/support")!)
+                    Text("glTF loading by GLTFKit2 (MIT License).")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

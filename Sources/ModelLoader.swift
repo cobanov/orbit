@@ -182,6 +182,11 @@ nonisolated struct Extent: Sendable {
     var center: SIMD3<Float> { (min + max) / 2 }
     var radius: Float { Swift.max(simd_length(max - min) / 2, 1e-4) }
 
+    /// The space both take. Points are kept whole: a union is only made of a few measures, each already thinned.
+    func union(_ other: Extent) -> Extent {
+        Extent(min: simd_min(min, other.min), max: simd_max(max, other.max), points: points + other.points)
+    }
+
     /// Measures everything the model draws, either at rest or, with `posed`, as the last frame showed it (read from
     /// the presentation tree, so only right after animations were applied). A skinned mesh is placed by its bones,
     /// not by its node, so its vertices are skinned here on the CPU; SceneKit's own bounding box would leave them in

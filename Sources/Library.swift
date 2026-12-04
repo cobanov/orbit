@@ -15,8 +15,8 @@ struct ModelSource: Hashable, Identifiable {
     let libraryID: UUID?
 
     static let sample = ModelSource(
-        url: Bundle.main.url(forResource: "Fox", withExtension: "glb") ?? URL(fileURLWithPath: "/"),
-        name: "Fox", libraryID: nil)
+        url: Bundle.main.url(forResource: "Robot", withExtension: "glb") ?? URL(fileURLWithPath: "/"),
+        name: "Robot", libraryID: nil)
 }
 
 struct ModelItem: Codable, Identifiable, Hashable {
