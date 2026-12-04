@@ -33,15 +33,20 @@ struct ViewerView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if viewer.phase == .ready, !viewer.clips.isEmpty {
+            if viewer.phase == .ready, !viewer.clips.isEmpty, !viewer.chromeHidden {
                 AnimationBar(viewer: viewer)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .navigationTitle(source.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+        // A tap on the model hides the bars; another brings them back.
+        .toolbar(viewer.chromeHidden ? .hidden : .visible, for: .navigationBar)
+        .statusBarHidden(viewer.chromeHidden)
+        .persistentSystemOverlays(viewer.chromeHidden ? .hidden : .automatic)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Info", systemImage: "info.circle") { showInfo = true }
@@ -76,8 +81,16 @@ struct ViewerView: View {
                 try? await Task.sleep(for: .seconds(1))
                 viewer.select(clip)
             }
+            if let i = arguments.firstIndex(of: "-clips"), i + 1 < arguments.count {
+                try? await Task.sleep(for: .seconds(1))
+                for clip in arguments[i + 1].split(separator: ",").compactMap({ Int($0) }) { viewer.toggle(clip) }
+            }
             if arguments.contains("-skeleton") { viewer.skeleton = true }
             if arguments.contains("-wireframe") { viewer.wireframe = true }
+            if arguments.contains("-hideChrome") {
+                try? await Task.sleep(for: .seconds(1.5))
+                viewer.chromeHidden = true
+            }
             if ProcessInfo.processInfo.arguments.contains("-landscape") {
                 try? await Task.sleep(for: .seconds(2))
                 let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
@@ -132,32 +145,37 @@ struct AnimationBar: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .accessibilityLabel(viewer.playing ? "Pause" : "Play")
-                Slider(value: Binding(get: { viewer.time }, set: { viewer.seek($0) }),
-                       in: 0...max(viewer.duration, 0.001)) { editing in
-                    viewer.scrubbing = editing
-                }
-                .accessibilityLabel("Time")
+                .keyboardShortcut(.space, modifiers: [])
+                ClipTimeline(viewer: viewer)
             }
             HStack(spacing: 12) {
                 if viewer.clips.count > 1 {
+                    // Tick several clips and they play one after another. The menu stays open so you can tick a few.
                     Menu {
-                        Picker("Animation", selection: Binding(get: { viewer.clipIndex }, set: { viewer.select($0) })) {
-                            ForEach(viewer.clips) { clip in Text(clip.name).tag(clip.id) }
+                        Section {
+                            Button("Select All", systemImage: "checklist.checked") { viewer.selectAll() }
+                                .disabled(viewer.queue.count == viewer.clips.count)
+                            Button("Clear All", systemImage: "checklist.unchecked") { viewer.clearAll() }
+                                .disabled(viewer.queue.count == 1)
+                        }
+                        Section("Play in turn") {
+                            ForEach(viewer.clips) { clip in
+                                Toggle(isOn: Binding(get: { viewer.queue.contains(clip.id) },
+                                                     set: { _ in viewer.toggle(clip.id) })) {
+                                    Text(clip.name)
+                                    Text("\(Format.seconds(clip.duration)) s")
+                                }
+                            }
                         }
                     } label: {
-                        HStack(spacing: 4) {
-                            Text(viewer.clipName).lineLimit(1)
-                            Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
-                        }
-                        .font(.subheadline.weight(.semibold))
+                        ClipLabel(viewer: viewer)
                     }
+                    .menuActionDismissBehavior(.disabled)
+                    .accessibilityLabel("Animations")
                 } else {
                     Text(viewer.clipName).font(.subheadline.weight(.semibold)).lineLimit(1)
                 }
-                Text("\(Format.seconds(viewer.time)) / \(Format.seconds(viewer.duration)) s")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                TimeLabel(viewer: viewer)
                     .layoutPriority(1)
                 Spacer(minLength: 0)
                 Menu {
@@ -192,6 +210,114 @@ struct AnimationBar: View {
 
     private static func label(_ speed: Double) -> String {
         speed.formatted(.number.precision(.fractionLength(0...2))) + "×"
+    }
+}
+
+// The time changes every frame while a clip plays, and the clip changes as chosen clips play in turn. Only these
+// views read them, so the bar around them, with its menus, isn't rebuilt: a menu rebuilt while it is open can drop
+// the tap on the item you chose.
+
+private struct ClipLabel: View {
+    let viewer: ViewerModel
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(viewer.clipName).lineLimit(1)
+            if viewer.queue.count > 1, let place = viewer.queue.firstIndex(of: viewer.clipIndex) {
+                Text("\(place + 1)/\(viewer.queue.count)")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+}
+
+/// The run of chosen clips on one line, a segment for each, with a playhead you can drag or tap. Segments are as long
+/// as their clips, but never too short to see.
+private struct ClipTimeline: View {
+    let viewer: ViewerModel
+    private let gap: CGFloat = 4
+
+    private struct Part: Identifiable {
+        let id: Int        // place in the run
+        let clip: Int
+        let x: CGFloat
+        let width: CGFloat
+        let duration: Double
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let parts = layout(width: geometry.size.width)
+            let place = viewer.queue.firstIndex(of: viewer.clipIndex) ?? 0
+            let done = viewer.duration > 0 ? viewer.time / viewer.duration : 0
+            let head = parts.indices.contains(place) ? parts[place].x + parts[place].width * done : 0
+            let thickness: CGFloat = viewer.scrubbing ? 10 : 6
+            ZStack(alignment: .leading) {
+                ForEach(parts) { part in
+                    let filled = part.id < place ? part.width : part.id == place ? part.width * done : 0
+                    Capsule().fill(Color(uiColor: .systemFill))
+                        .frame(width: part.width, height: thickness)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(Color.accentColor).frame(width: filled, height: thickness)
+                        }
+                        .offset(x: part.x)
+                }
+                Capsule().fill(.white)
+                    .frame(width: 6, height: viewer.scrubbing ? 28 : 22)
+                    .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                    .offset(x: head - 3)
+            }
+            .frame(maxHeight: .infinity)
+            .animation(.easeOut(duration: 0.15), value: viewer.scrubbing)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    viewer.scrubbing = true
+                    let x = drag.location.x
+                    guard let part = parts.first(where: { x <= $0.x + $0.width + gap / 2 }) ?? parts.last else { return }
+                    viewer.seek(clip: part.clip, to: min(max((x - part.x) / part.width, 0), 1) * part.duration)
+                }
+                .onEnded { _ in viewer.scrubbing = false })
+        }
+        .frame(height: 44)
+        .sensoryFeedback(.selection, trigger: viewer.clipIndex) { _, _ in viewer.scrubbing }
+        .accessibilityElement()
+        .accessibilityLabel("Time")
+        .accessibilityValue("\(Format.seconds(viewer.runTime)) of \(Format.seconds(viewer.runDuration)) seconds, \(viewer.clipName)")
+        .accessibilityAdjustableAction { direction in
+            let step = viewer.runDuration / 10
+            viewer.seekRun(viewer.runTime + (direction == .increment ? step : -step))
+        }
+    }
+
+    private func layout(width: CGFloat) -> [Part] {
+        let durations = viewer.queue.map { viewer.clips[$0].duration }
+        guard !durations.isEmpty else { return [] }
+        let count = CGFloat(durations.count)
+        let room = max(width - gap * (count - 1), 0)
+        let shortest = min(10, room / count)
+        let total = durations.reduce(0, +)
+        var x: CGFloat = 0
+        return durations.enumerated().map { place, duration in
+            let share = total > 0 ? duration / total : 1 / Double(count)
+            let width = shortest + (room - shortest * count) * share
+            defer { x += width + gap }
+            return Part(id: place, clip: viewer.queue[place], x: x, width: width, duration: duration)
+        }
+    }
+}
+
+private struct TimeLabel: View {
+    let viewer: ViewerModel
+
+    var body: some View {
+        Text("\(Format.seconds(viewer.runTime)) / \(Format.seconds(viewer.runDuration)) s")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
     }
 }
 

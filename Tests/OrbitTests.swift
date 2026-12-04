@@ -72,3 +72,45 @@ struct LibraryTests {
     #expect(highest <= lift + band)
     #expect(lowest >= lift - band)
 }
+
+/// Ticking clips builds the run in file order; taking out the one playing moves on, and the last one stays.
+@MainActor
+@Test func chosenClipsPlayInFileOrder() async throws {
+    let viewer = ViewerModel()
+    await viewer.load(.sample)
+    defer { viewer.stop() }
+    try #require(viewer.clips.count == 3)
+    #expect(viewer.queue == [0])
+
+    viewer.toggle(2)
+    viewer.toggle(1)
+    #expect(viewer.queue == [0, 1, 2])
+    #expect(viewer.clipIndex == 0)
+
+    // The timeline runs across all three: half a second into the second clip.
+    let first = viewer.clips[0].duration
+    #expect(abs(viewer.runDuration - viewer.clips.reduce(0) { $0 + $1.duration }) < 1e-9)
+    viewer.seekRun(first + 0.5)
+    #expect(viewer.clipIndex == 1)
+    #expect(abs(viewer.time - 0.5) < 1e-9)
+    #expect(abs(viewer.runTime - (first + 0.5)) < 1e-9)
+    viewer.seekRun(0)
+
+    viewer.toggle(0)
+    #expect(viewer.queue == [1, 2])
+    #expect(viewer.clipIndex == 1)
+
+    viewer.toggle(2)
+    viewer.toggle(1)
+    #expect(viewer.queue == [1])
+
+    viewer.select(2)
+    #expect(viewer.queue == [2])
+    #expect(viewer.clipIndex == 2)
+
+    viewer.selectAll()
+    #expect(viewer.queue == [0, 1, 2])
+    viewer.clearAll()
+    #expect(viewer.queue == [2])
+    #expect(viewer.clipIndex == 2)
+}

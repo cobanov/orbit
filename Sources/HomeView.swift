@@ -46,6 +46,10 @@ struct HomeView: View {
                             .swipeActions {
                                 Button("Delete", role: .destructive) { library.remove(item) }
                             }
+                            .contextMenu {
+                                Button("Share File", systemImage: "square.and.arrow.up") { Share.present([source.url]) }
+                                Button("Delete", systemImage: "trash", role: .destructive) { library.remove(item) }
+                            }
                         }
                     }
                 }

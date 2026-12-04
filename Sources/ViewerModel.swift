@@ -16,16 +16,24 @@ import UIKit
     private(set) var stats: ModelStats?
     private(set) var clips: [Clip] = []
     private(set) var clipIndex = 0
+    /// The clips chosen to play, one after another, in the order the file lists them. Never empty while there are clips.
+    private(set) var queue: [Int] = []
     var playing = false {
         didSet {
-            if playing, !oldValue, duration > 0, time >= duration - 0.0001 { seek(0) }
+            if playing, !oldValue, duration > 0, time >= duration - 0.0001 {
+                // Ended on the last chosen clip: start the run again from the first.
+                if let first = queue.first, first != clipIndex { show(first) } else { seek(0) }
+            }
+            keepAwake()
             wake()
         }
     }
     private(set) var time: Double = 0
     var speed: Double = 1
     var loops = true
-    var autoRotate = false { didSet { wake() } }
+    var autoRotate = false { didSet { keepAwake(); wake() } }
+    /// Bars and status bar hidden by a tap, for a clean look at the model.
+    var chromeHidden = false
     var wireframe = false { didSet { updateDebug() } }
     var skeleton = false { didSet { updateDebug() } }
     var scrubbing = false { didSet { wake() } }
@@ -44,6 +52,9 @@ import UIKit
     @ObservationIgnored private var revealed = false
     @ObservationIgnored private var orbit = OrbitCamera()
     @ObservationIgnored private var extent = Extent(min: -.one, max: .one, points: [])
+    /// The safe area the model was last framed for with the bars showing. Hiding them changes the safe area, but the
+    /// model should stay where it is.
+    @ObservationIgnored private var framedInsets = UIEdgeInsets.zero
     /// Moments of the first clip still to be measured before the model is shown, and what they have measured so far.
     @ObservationIgnored private var samples: [Double] = []
     @ObservationIgnored private var sampled: Extent?
@@ -186,9 +197,10 @@ import UIKit
         let aspect = size.width > 0 && size.height > 0 ? Float(size.width / size.height) : 0.5
         let fov = Float(cameraNode.camera?.fieldOfView ?? 32) * .pi / 180
         // Keep the model clear of the navigation bar above and the animation bar below.
+        if !chromeHidden { framedInsets = view.safeAreaInsets }
         let height = Float(max(size.height, 1))
-        let top = Float(view.safeAreaInsets.top) + 56
-        let bottom = Float(view.safeAreaInsets.bottom) + (clips.isEmpty ? 24 : 120)
+        let top = Float(framedInsets.top) + 56
+        let bottom = Float(framedInsets.bottom) + (clips.isEmpty ? 24 : 120)
         let band = size.height > 0 ? max((height - top - bottom) / height, 0.4) : 0.7
         let lift = size.height > 0 ? (bottom - top) / height : 0
         orbit.frame(extent, aspect: aspect, fovY: fov, band: band, lift: lift, keepView: keepView)
@@ -197,14 +209,68 @@ import UIKit
     func stop() {
         stopped = true
         playing = false
+        keepAwake()
         link?.invalidate()
         link = nil
     }
 
     // MARK: Animation
 
+    /// Plays only this clip, from its start.
     func select(_ index: Int) {
-        guard clips.indices.contains(index), let root = view.scene?.rootNode else { return }
+        guard clips.indices.contains(index) else { return }
+        queue = [index]
+        show(index)
+    }
+
+    /// Adds the clip to the ones that play in turn, or takes it out. The last one stays. Taking out the clip that is
+    /// playing moves on to the next one.
+    func toggle(_ index: Int) {
+        guard clips.indices.contains(index) else { return }
+        if let at = queue.firstIndex(of: index) {
+            guard queue.count > 1 else { return }
+            queue.remove(at: at)
+            if index == clipIndex, let next = queue.first(where: { $0 > index }) ?? queue.first { show(next) }
+        } else {
+            queue.append(index)
+            queue.sort()
+        }
+    }
+
+    /// Chooses every clip; the one playing carries on.
+    func selectAll() { queue = Array(clips.indices) }
+
+    /// Keeps only the clip that is playing, since one always stays.
+    func clearAll() { if !clips.isEmpty { queue = [clipIndex] } }
+
+    /// Where the run of chosen clips stands, in seconds, and how long it is.
+    var runTime: Double { queue.prefix(while: { $0 != clipIndex }).reduce(0) { $0 + clips[$1].duration } + time }
+    var runDuration: Double { queue.reduce(0) { $0 + clips[$1].duration } }
+
+    /// Goes to a moment of one of the chosen clips.
+    func seek(clip index: Int, to seconds: Double) {
+        guard queue.contains(index) else { return }
+        if index != clipIndex { show(index) }
+        seek(seconds)
+    }
+
+    /// Goes to a moment of the whole run.
+    func seekRun(_ seconds: Double) {
+        var rest = min(max(seconds, 0), runDuration)
+        for index in queue {
+            if rest <= clips[index].duration || index == queue.last { return seek(clip: index, to: rest) }
+            rest -= clips[index].duration
+        }
+    }
+
+    /// The chosen clip after the one playing, back to the first when looping; nil at the end of the run.
+    private var nextClip: Int? {
+        queue.first(where: { $0 > clipIndex }) ?? (loops ? queue.first : nil)
+    }
+
+    /// Puts the clip on the model and goes to its start.
+    private func show(_ index: Int) {
+        guard let root = view.scene?.rootNode else { return }
         root.removeAnimation(forKey: "orbit.clip")
         clipIndex = index
         let player = clips[index].player
@@ -220,6 +286,11 @@ import UIKit
     }
 
     // MARK: Display options
+
+    /// The screen stays on while something plays or turns, so a looping clip isn't cut off by auto-lock.
+    private func keepAwake() {
+        UIApplication.shared.isIdleTimerDisabled = !stopped && (playing || autoRotate)
+    }
 
     func resetView() {
         orbit.goHome()
@@ -285,8 +356,10 @@ import UIKit
         if playing, !scrubbing, duration > 0 {
             var next = time + dt * speed
             if next >= duration {
-                if loops {
-                    next = next.truncatingRemainder(dividingBy: duration)
+                if let following = nextClip {
+                    let carry = next - duration
+                    if following != clipIndex { show(following) }
+                    next = min(carry, duration)
                 } else {
                     next = duration
                     playing = false
@@ -378,6 +451,11 @@ import UIKit
     fileprivate func doubleTap() {
         resetView()
     }
+
+    fileprivate func singleTap() {
+        guard phase == .ready else { return }
+        withAnimation(.easeInOut(duration: 0.25)) { chromeHidden.toggle() }
+    }
 }
 
 /// Target for the gestures and the display link, so neither keeps the model alive.
@@ -410,7 +488,9 @@ private final class Driver: NSObject, UIGestureRecognizerDelegate, SCNSceneRende
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch(_:)))
         let tap = UITapGestureRecognizer(target: self, action: #selector(doubleTap(_:)))
         tap.numberOfTapsRequired = 2
-        for gesture in [orbit, move, pinch, tap] as [UIGestureRecognizer] {
+        let single = UITapGestureRecognizer(target: self, action: #selector(singleTap(_:)))
+        single.require(toFail: tap)
+        for gesture in [orbit, move, pinch, tap, single] as [UIGestureRecognizer] {
             gesture.delegate = self
             view.addGestureRecognizer(gesture)
         }
@@ -421,6 +501,7 @@ private final class Driver: NSObject, UIGestureRecognizerDelegate, SCNSceneRende
     @objc func movePan(_ gesture: UIPanGestureRecognizer) { owner?.movePan(gesture) }
     @objc func pinch(_ gesture: UIPinchGestureRecognizer) { owner?.pinch(gesture) }
     @objc func doubleTap(_ gesture: UITapGestureRecognizer) { owner?.doubleTap() }
+    @objc func singleTap(_ gesture: UITapGestureRecognizer) { owner?.singleTap() }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
