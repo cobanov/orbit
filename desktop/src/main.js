@@ -1,0 +1,614 @@
+import "./style.css";
+import { Viewer } from "./viewer.js";
+import { ACCEPT, LoadError, mainFile } from "./loaders.js";
+import * as library from "./library.js";
+import { isMac, isTauri, listenForOpenedFiles, openLink, saveImage } from "./platform.js";
+
+// MARK: Little helpers
+
+const icons = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+  more: '<circle cx="5" cy="12" r="1.3" class="dot"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  play: '<path d="M7 4.5v15l13-7.5z"/>',
+  pause: '<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>',
+  repeat: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+  chevron: '<path d="M7 10l5 5 5-5"/>',
+};
+const icon = (name, fill = false) =>
+  `<svg class="icon${fill ? " fill" : ""}" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const $ = (sel, root = document) => root.querySelector(sel);
+const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const mod = isMac ? "⌘" : "Ctrl+";
+
+const format = {
+  bytes(n) {
+    if (n < 1024) return `${n} bytes`;
+    const units = ["KB", "MB", "GB"];
+    let v = n / 1024, i = 0;
+    while (v >= 1000 && i < units.length - 1) { v /= 1024; i++; }
+    return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
+  },
+  seconds: (v) => v.toFixed(1),
+  day(ms) {
+    const d = new Date(ms), now = new Date();
+    const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const days = Math.round((start(now) - start(d)) / 86400000);
+    if (days === 0) return "Today";
+    if (days === 1) return "Yesterday";
+    if (days < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
+    if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  },
+  dimensions(size) {
+    const largest = Math.max(size.x, size.y, size.z);
+    const [scale, unit] = largest >= 1 ? [1, "m"] : largest >= 0.01 ? [100, "cm"] : [1000, "mm"];
+    const n = (v) => { const x = v * scale; return x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2); };
+    return `${n(size.x)} × ${n(size.y)} × ${n(size.z)} ${unit}`;
+  },
+  speed: (s) => `${+s.toFixed(2)}×`,
+};
+
+function toast(message) {
+  const el = h(`<div class="toast glass">${esc(message)}</div>`);
+  document.body.append(el);
+  setTimeout(() => el.remove(), 4500);
+}
+
+// MARK: Theme
+
+const root = document.documentElement;
+let dark = localStorage.getItem("darkTheme") === "1";
+function applyTheme() {
+  root.classList.toggle("dark", dark);
+  if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().setTheme(dark ? "dark" : "light")).catch(() => {});
+}
+const backdrop = () => {
+  const css = getComputedStyle(root);
+  return [css.getPropertyValue("--backdrop-top").trim(), css.getPropertyValue("--backdrop-bottom").trim()];
+};
+applyTheme();
+
+// MARK: Screens
+
+const app = $("#app");
+app.innerHTML = `
+  <div class="home">
+    <div class="wrap">
+      <header>
+        <img src="icon.png" alt="" />
+        <h1>orbit</h1>
+        <button class="round" data-act="settings" title="Settings (${mod},)" aria-label="Settings">${icon("gear")}</button>
+      </header>
+      <button class="open" data-act="pick">
+        <div class="plus">${icon("plus")}</div>
+        <div><b>Open Model</b><span>.glb, .gltf or .stl file, or drop one anywhere on this window</span></div>
+        <kbd>${mod}O</kbd>
+      </button>
+      <h2>Recent</h2>
+      <div class="grid"></div>
+    </div>
+  </div>
+  <div class="viewer hidden">
+    <canvas tabindex="0" aria-label="3D view: drag to turn, scroll to zoom, right-drag or Shift-drag to pan"></canvas>
+    <div class="status"></div>
+    <div class="topbar">
+      <button class="back glass" data-act="home" title="Back (Esc)" aria-label="Back">${icon("back")}</button>
+      <div class="title"></div>
+      <div class="group glass hidden">
+        <button data-act="info" title="Info (I)" aria-label="Info">${icon("info")}</button>
+        <button data-act="more" aria-label="More">${icon("more")}</button>
+      </div>
+    </div>
+    <div class="animbar glass hidden"></div>
+    <aside class="sheet glass" aria-label="Info"></aside>
+  </div>
+  <div class="drop-veil"><div>Drop to open in orbit</div></div>
+  <input type="file" class="hidden" multiple accept="${ACCEPT}" />
+`;
+const home = $(".home"), viewerEl = $(".viewer"), canvas = $("canvas", viewerEl), status = $(".status"), sheet = $(".sheet");
+const animbar = $(".animbar"), title = $(".title"), group = $(".topbar .group"), input = $("input[type=file]");
+
+let viewer = null;
+let current = null; // { id, name }
+let loadToken = 0;
+
+// MARK: Home
+
+const sample = { id: "sample", name: "Robot", sample: true };
+
+async function renderHome() {
+  const grid = $(".grid", home);
+  let items = [];
+  try { items = await library.list(); } catch { /* storage off: the sample still opens */ }
+  grid.replaceChildren(...[...items, sample].map((item) => {
+    const meta = item.sample ? "Sample" : `${format.bytes(item.size)} · ${format.day(item.openedAt)}`;
+    const thumb = item.sample ? "robot-thumb.jpg" : item.thumbnail;
+    const card = h(`
+      <button class="card" title="${esc(item.fileName || item.name)}">
+        <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" draggable="false" />` : icon("cube")}</div>
+        <div class="meta"><b>${esc(item.name)}</b><small>${esc(meta)}</small></div>
+        ${item.sample ? "" : `<span class="remove" role="button" tabindex="0" aria-label="Remove from Recent" title="Remove from Recent">${icon("close")}</span>`}
+      </button>`);
+    card.addEventListener("click", (e) => {
+      if (e.target.closest(".remove")) { e.stopPropagation(); library.remove(item.id).then(renderHome); return; }
+      openItem(item);
+    });
+    return card;
+  }));
+}
+
+async function openItem(item) {
+  if (item.sample) {
+    const blob = await (await fetch("Robot.glb")).blob();
+    return show([{ name: "Robot.glb", blob }], { id: "sample", name: "Robot" });
+  }
+  const files = await library.files(item.id);
+  if (!files) { toast("This model was too big to keep. Open the file again."); return pick(); }
+  library.touch(item.id);
+  show(files, { id: item.id, name: item.name });
+}
+
+function pick() { input.value = ""; input.click(); }
+input.addEventListener("change", () => openFiles([...input.files].map((f) => ({ name: f.name, blob: f }))));
+
+/** Files chosen, dropped or handed over by Explorer: kept in Recent, then shown. */
+async function openFiles(files) {
+  const main = mainFile(files);
+  if (!main) { toast("orbit opens .glb, .gltf and .stl files."); return; }
+  const name = main.name.split(/[\\/]/).pop().replace(/\.[^.]+$/, "") || main.name;
+  let item = null;
+  try { item = await library.add(name, main, files); } catch { /* storage full or off: still show it */ }
+  show(files, { id: item?.id ?? null, name });
+}
+
+// MARK: Viewer
+
+async function show(files, info) {
+  closeMenus();
+  current = info;
+  home.classList.add("hidden");
+  viewerEl.classList.remove("hidden");
+  if (!viewer) {
+    viewer = new Viewer(canvas);
+    window.orbitViewer = viewer; // for checks from the console
+    viewer.addEventListener("time", updateTime);
+    viewer.addEventListener("clipchange", updateClip);
+    viewer.addEventListener("queue", updateClip);
+    viewer.addEventListener("playing", updatePlaying);
+  }
+  title.textContent = info.name;
+  document.title = `${info.name} – orbit`;
+  group.classList.add("hidden");
+  animbar.classList.add("hidden");
+  closeInfo();
+  canvas.classList.remove("shown");
+  status.innerHTML = `<div class="box"><div class="spinner"></div><p>Loading</p></div>`;
+  const token = ++loadToken;
+  try {
+    await viewer.load(files, (f) => { if (token === loadToken) $("p", status).textContent = `Loading ${Math.round(f * 100)}%`; });
+  } catch (error) {
+    if (token !== loadToken) return;
+    viewer.clear();
+    const message = error instanceof LoadError ? error.message : error?.message || "The file could not be read.";
+    status.innerHTML = `<div class="box"><h3>Couldn't Open the Model</h3><p>${esc(message)}</p></div>`;
+    return;
+  }
+  if (token !== loadToken) return;
+  status.innerHTML = "";
+  group.classList.remove("hidden");
+  buildAnimbar();
+  layoutBand();
+  viewer.frameModel(true);
+  canvas.classList.add("shown");
+  canvas.focus({ preventScroll: true });
+  if (info.id && info.id !== "sample") {
+    // A picture for Recent once the model has faded in.
+    setTimeout(() => { if (token === loadToken && viewer.model) library.setThumbnail(info.id, viewer.thumbnail(backdrop())).catch(() => {}); }, 700);
+  }
+}
+
+function goHome() {
+  if (viewerEl.classList.contains("hidden")) return;
+  loadToken++;
+  closeMenus();
+  viewer?.clear();
+  viewerEl.classList.add("hidden");
+  home.classList.remove("hidden");
+  document.title = "orbit";
+  current = null;
+  renderHome();
+}
+
+/** The part of the view left between the top bar and the animation bar. */
+function layoutBand() {
+  if (!viewer) return;
+  const top = 68;
+  const bottom = animbar.classList.contains("hidden") ? 16 : animbar.offsetHeight + 28;
+  viewer.setBand(top, bottom);
+}
+window.addEventListener("resize", layoutBand);
+
+// MARK: Animation bar
+
+function buildAnimbar() {
+  const clips = viewer.clips;
+  if (!clips.length) { animbar.classList.add("hidden"); return; }
+  animbar.innerHTML = `
+    <div class="row">
+      <button class="play" aria-label="Pause" title="Play/Pause (Space)">${icon("pause", true)}</button>
+      <div class="timeline" role="slider" aria-label="Time" tabindex="0"><div class="track"></div><div class="head"></div></div>
+    </div>
+    <div class="row lower">
+      ${clips.length > 1
+        ? `<button class="clipname" aria-label="Animations"><span></span><span class="place"></span>${icon("chevron")}</button>`
+        : `<div class="clipname"><span></span></div>`}
+      <span class="time"></span>
+      <span class="spacer"></span>
+      <button class="speed" aria-label="Speed" title="Speed"></button>
+      <button class="loop" aria-label="Loop" title="Loop"></button>
+    </div>`;
+  animbar.classList.remove("hidden");
+  $(".play", animbar).onclick = () => viewer.togglePlay();
+  $(".loop", animbar).innerHTML = icon("repeat");
+  $(".loop", animbar).onclick = () => { viewer.loops = !viewer.loops; updateLoop(); };
+  $(".speed", animbar).onclick = (e) => speedMenu(e.currentTarget);
+  $("button.clipname", animbar)?.addEventListener("click", (e) => clipMenu(e.currentTarget));
+  wireTimeline($(".timeline", animbar));
+  updateClip();
+  updatePlaying();
+  updateLoop();
+  $(".speed", animbar).textContent = format.speed(viewer.speed);
+}
+
+function updateClip() {
+  if (!viewer?.clips.length || animbar.classList.contains("hidden")) return;
+  const name = $(".clipname span", animbar);
+  name.textContent = viewer.clip.name;
+  const place = $(".clipname .place", animbar);
+  if (place) place.textContent = viewer.queue.length > 1 ? `${viewer.queue.indexOf(viewer.clipIndex) + 1}/${viewer.queue.length}` : "";
+  // One segment per chosen clip, as long as the clip.
+  const track = $(".timeline .track", animbar);
+  const total = viewer.runDuration || 1;
+  track.replaceChildren(...viewer.queue.map((i) => {
+    const seg = h(`<div class="seg"><i></i></div>`);
+    seg.style.flex = `${Math.max(viewer.clips[i].duration / total, 0.001)} 1 0`;
+    seg.dataset.clip = i;
+    return seg;
+  }));
+  updateTime();
+}
+
+let lastLabel = "";
+function updateTime() {
+  if (!viewer?.clips.length) return;
+  const segs = animbar.querySelectorAll(".seg");
+  const at = viewer.queue.indexOf(viewer.clipIndex);
+  segs.forEach((seg, k) => {
+    const d = viewer.clips[viewer.queue[k]].duration;
+    const fill = k < at ? 1 : k > at ? 0 : d > 0 ? viewer.time / d : 1;
+    seg.firstChild.style.width = `${Math.min(fill, 1) * 100}%`;
+  });
+  const seg = segs[at];
+  if (seg) {
+    const track = seg.parentElement.getBoundingClientRect(), r = seg.getBoundingClientRect();
+    const d = viewer.clip.duration;
+    const x = r.left - track.left + (d > 0 ? Math.min(viewer.time / d, 1) : 1) * r.width;
+    $(".timeline .head", animbar).style.left = `${x + (track.left - seg.parentElement.parentElement.getBoundingClientRect().left)}px`;
+  }
+  const label = `${format.seconds(viewer.runTime)} / ${format.seconds(viewer.runDuration)} s`;
+  if (label !== lastLabel) { $(".time", animbar).textContent = label; lastLabel = label; }
+}
+
+function updatePlaying() {
+  const play = $(".play", animbar);
+  if (!play) return;
+  play.innerHTML = icon(viewer.playing ? "pause" : "play", true);
+  play.setAttribute("aria-label", viewer.playing ? "Pause" : "Play");
+}
+
+function updateLoop() {
+  const loop = $(".loop", animbar);
+  loop.classList.toggle("on", viewer.loops);
+  loop.setAttribute("aria-label", viewer.loops ? "Loop On" : "Loop Off");
+}
+
+/** Drag or click anywhere on the line; it moves between clips as it crosses them. */
+function wireTimeline(el) {
+  let wasPlaying = false;
+  const seek = (clientX) => {
+    const segs = [...el.querySelectorAll(".seg")];
+    let t = 0;
+    for (const seg of segs) {
+      const r = seg.getBoundingClientRect();
+      const d = viewer.clips[+seg.dataset.clip].duration;
+      if (clientX <= r.right + 1.5 || seg === segs[segs.length - 1]) {
+        t += Math.min(Math.max((clientX - r.left) / r.width, 0), 1) * d;
+        break;
+      }
+      t += d;
+    }
+    const before = viewer.clipIndex;
+    viewer.seekRun(t);
+    if (viewer.clipIndex !== before) navigator.vibrate?.(8);
+  };
+  el.addEventListener("pointerdown", (e) => {
+    el.setPointerCapture(e.pointerId);
+    el.classList.add("active");
+    wasPlaying = viewer.playing;
+    viewer.pause();
+    seek(e.clientX);
+  });
+  el.addEventListener("pointermove", (e) => { if (el.hasPointerCapture(e.pointerId)) seek(e.clientX); });
+  const end = (e) => {
+    if (!el.hasPointerCapture(e.pointerId)) return;
+    el.releasePointerCapture(e.pointerId);
+    el.classList.remove("active");
+    if (wasPlaying) viewer.play();
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  el.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    viewer.seekRun(viewer.runTime + (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 1 : 0.1));
+  });
+}
+
+// MARK: Menus
+
+function closeMenus() { document.querySelectorAll(".menu").forEach((m) => m.remove()); }
+
+/** A small menu under (or above) a button. Items: { label, icon?, checked?, kbd?, small?, disabled?, run, keep? }. */
+function menu(anchor, items, { above = false, align = "right" } = {}) {
+  const was = anchor.dataset.menuOpen === "1";
+  closeMenus();
+  document.querySelectorAll("[data-menu-open]").forEach((a) => delete a.dataset.menuOpen);
+  if (was) return;
+  const el = h(`<div class="menu glass" role="menu"></div>`);
+  const fill = () => {
+    el.replaceChildren(...items().map((item) => {
+      if (item === "-") return h("<hr />");
+      if (item.label && item.header) return h(`<div class="label">${esc(item.label)}</div>`);
+      const b = h(`<button role="menuitem"${item.disabled ? " disabled" : ""}>
+        <span class="check">${item.checked ? icon("check") : ""}</span><span>${esc(item.label)}</span>
+        ${item.kbd ? `<kbd>${esc(item.kbd)}</kbd>` : ""}${item.small ? `<small>${esc(item.small)}</small>` : ""}</button>`);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        item.run();
+        if (item.keep) fill(); else { closeMenus(); delete anchor.dataset.menuOpen; }
+      };
+      return b;
+    }));
+  };
+  fill();
+  viewerEl.append(el);
+  anchor.dataset.menuOpen = "1";
+  const a = anchor.getBoundingClientRect(), host = viewerEl.getBoundingClientRect();
+  const m = el.getBoundingClientRect();
+  let left = align === "right" ? a.right - m.width : a.left;
+  left = Math.max(8, Math.min(left, host.width - m.width - 8));
+  el.style.left = `${left}px`;
+  el.style.top = above ? `${a.top - m.height - 8}px` : `${a.bottom + 8}px`;
+}
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest(".menu") && !e.target.closest("[data-menu-open]")) {
+    closeMenus();
+    document.querySelectorAll("[data-menu-open]").forEach((a) => delete a.dataset.menuOpen);
+  }
+});
+
+function moreMenu(anchor) {
+  menu(anchor, () => [
+    { label: "Reset View", kbd: "R", run: () => viewer.resetView() },
+    { label: "Auto-Rotate", checked: viewer.autoRotate, kbd: "A", run: () => (viewer.autoRotate = !viewer.autoRotate) },
+    { label: "Wireframe", checked: viewer.wireframe, kbd: "W", run: () => (viewer.wireframe = !viewer.wireframe) },
+    ...(viewer.isSkinned ? [{ label: "Show Skeleton", checked: viewer.skeleton, kbd: "K", run: () => (viewer.skeleton = !viewer.skeleton) }] : []),
+    "-",
+    { label: "Save Snapshot…", kbd: `${mod}S`, run: snapshot },
+  ]);
+}
+
+function clipMenu(anchor) {
+  menu(anchor, () => [
+    { label: "Select All", disabled: viewer.queue.length === viewer.clips.length, keep: true, run: () => viewer.selectAll() },
+    { label: "Clear All", disabled: viewer.queue.length === 1, keep: true, run: () => viewer.clearAll() },
+    "-",
+    { label: "Play in turn", header: true },
+    ...viewer.clips.map((c) => ({
+      label: c.name, small: `${format.seconds(c.duration)} s`, checked: viewer.queue.includes(c.id), keep: true,
+      run: () => viewer.toggleClip(c.id),
+    })),
+  ], { above: true, align: "left" });
+  $(".menu")?.classList.add("clips");
+}
+
+function speedMenu(anchor) {
+  menu(anchor, () => [0.25, 0.5, 1, 1.5, 2].map((s) => ({
+    label: format.speed(s), checked: viewer.speed === s,
+    run: () => { viewer.speed = s; anchor.textContent = format.speed(s); },
+  })), { above: true });
+}
+
+async function snapshot() {
+  if (!viewer?.model) return;
+  const blob = await viewer.snapshot(backdrop());
+  await saveImage(blob, `${current?.name || "orbit"}.png`);
+}
+
+// MARK: Info and Settings
+
+function rows(pairs) {
+  return `<div class="rows">${pairs.filter(Boolean).map(([k, v, code]) =>
+    `<div><span>${esc(k)}</span><span>${code ? `<code>${esc(v)}</code>` : esc(v)}</span></div>`).join("")}</div>`;
+}
+
+function openInfo() {
+  if (!viewer?.stats) return;
+  if (sheet.classList.contains("open")) { closeInfo(); return; }
+  const s = viewer.stats;
+  const { min, max } = viewer.extent;
+  const size = { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z };
+  const n = (v) => v.toLocaleString("en-US");
+  sheet.innerHTML = `
+    <header><h3>Info</h3><button data-act="close-info">Done</button></header>
+    <div class="body">
+      <div class="section"><h4>File</h4>${rows([
+        ["Name", s.fileName], ["Size", format.bytes(s.fileSize)], ["Format", s.format],
+        s.version && ["glTF Version", s.version], s.generator && ["Made With", s.generator], s.copyright && ["Copyright", s.copyright],
+      ])}</div>
+      <div class="section"><h4>Geometry</h4>${rows([
+        ["Triangles", n(s.triangles)], ["Vertices", n(s.vertices)], ["Meshes", n(s.meshes)],
+        ["Materials", n(s.materials)], ["Textures", n(s.textures)], ["Dimensions", format.dimensions(size)],
+      ])}</div>
+      ${viewer.clips.length || s.skins || s.morphTargets ? `<div class="section"><h4>Animation</h4>${rows([
+        ...viewer.clips.map((c) => [c.name, `${format.seconds(c.duration)} s`]),
+        s.skins && ["Skeletons", n(s.skins)], s.skins && ["Bones", n(s.joints)], s.morphTargets && ["Morph Targets", n(s.morphTargets)],
+      ])}</div>` : ""}
+      ${s.extensions.length ? `<div class="section"><h4>Extensions</h4>${rows(s.extensions.map((e) => [e, ""]))}</div>` : ""}
+    </div>`;
+  sheet.classList.add("open");
+  viewerEl.classList.add("info-open");
+}
+
+function closeInfo() {
+  sheet.classList.remove("open");
+  viewerEl.classList.remove("info-open");
+}
+
+function openSettings() {
+  if ($(".scrim")) return;
+  const version = "1.0.0";
+  const scrim = h(`
+    <div class="scrim">
+      <div class="dialog" role="dialog" aria-label="Settings">
+        <header><h3>Settings</h3><button data-act="done">Done</button></header>
+        <div class="body">
+          <div class="section"><div class="rows">
+            <label>Dark Theme <input type="checkbox" class="switch" ${dark ? "checked" : ""} /></label>
+          </div></div>
+          <div class="section"><div class="rows">
+            <button data-act="clear" class="danger">Clear Recent Models</button>
+          </div></div>
+          <div class="section"><div class="rows">
+            <button data-act="privacy">Privacy Policy</button>
+            <button data-act="support">Support</button>
+          </div></div>
+          <p class="note">orbit ${version}. No account, no ads, no tracking: your models stay on this computer.
+          3D by three.js (MIT License).</p>
+        </div>
+      </div>
+    </div>`);
+  const close = () => scrim.remove();
+  scrim.addEventListener("click", async (e) => {
+    if (e.target === scrim) return close();
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "done") close();
+    if (act === "privacy") openLink("https://orbit.cobanov.dev/privacy");
+    if (act === "support") openLink("https://orbit.cobanov.dev/support");
+    if (act === "clear" && confirm("Remove every model from Recent? The original files aren't touched.")) {
+      await library.clear();
+      renderHome();
+      close();
+    }
+  });
+  $("input", scrim).addEventListener("change", (e) => {
+    dark = e.target.checked;
+    localStorage.setItem("darkTheme", dark ? "1" : "0");
+    applyTheme();
+  });
+  document.body.append(scrim);
+  $("[data-act=done]", scrim).focus();
+}
+
+// MARK: Buttons, keys, drops
+
+app.addEventListener("click", (e) => {
+  const button = e.target.closest("[data-act]");
+  if (!button) return;
+  const act = button.dataset.act;
+  if (act === "pick") pick();
+  if (act === "settings") openSettings();
+  if (act === "home") goHome();
+  if (act === "info") openInfo();
+  if (act === "close-info") closeInfo();
+  if (act === "more") moreMenu(button);
+});
+
+document.addEventListener("keydown", (e) => {
+  const cmd = isMac ? e.metaKey : e.ctrlKey;
+  if (cmd && e.key.toLowerCase() === "o") { e.preventDefault(); pick(); return; }
+  if (cmd && e.key === ",") { e.preventDefault(); openSettings(); return; }
+  if (e.key === "Escape") {
+    if ($(".scrim")) return $(".scrim").remove();
+    if ($(".menu")) return closeMenus();
+    if (sheet.classList.contains("open")) return closeInfo();
+    return goHome();
+  }
+  const inViewer = !viewerEl.classList.contains("hidden") && viewer?.model && !$(".scrim");
+  if (!inViewer || e.target.matches("input, textarea")) return;
+  if (cmd && e.key.toLowerCase() === "s") { e.preventDefault(); snapshot(); return; }
+  if (cmd || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (key === " " && viewer.clips.length) { e.preventDefault(); viewer.togglePlay(); }
+  if (key === "r") viewer.resetView();
+  if (key === "a") viewer.autoRotate = !viewer.autoRotate;
+  if (key === "w") viewer.wireframe = !viewer.wireframe;
+  if (key === "k" && viewer.isSkinned) viewer.skeleton = !viewer.skeleton;
+  if (key === "i") openInfo();
+});
+
+// A dropped folder is opened whole, so a .gltf finds its .bin and textures.
+async function readEntry(entry, path = "") {
+  if (entry.isFile) {
+    const file = await new Promise((res, rej) => entry.file(res, rej));
+    return [{ name: path + file.name, blob: file }];
+  }
+  if (!entry.isDirectory) return [];
+  const reader = entry.createReader();
+  const out = [];
+  for (;;) {
+    const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+    if (!batch.length) break;
+    for (const child of batch) out.push(...(await readEntry(child, `${path}${entry.name}/`)));
+  }
+  return out;
+}
+
+let dragDepth = 0;
+window.addEventListener("dragenter", (e) => { if (e.dataTransfer?.types.includes("Files")) { dragDepth++; document.body.classList.add("dropping"); } });
+window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dropping"); } });
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove("dropping");
+  const entries = [...(e.dataTransfer?.items || [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  let files = [];
+  if (entries.length) {
+    for (const entry of entries) files.push(...(await readEntry(entry)));
+    // Paths inside a dropped folder start with the folder's name; the .gltf's own URIs are relative to it.
+    const main = mainFile(files);
+    const top = main?.name.includes("/") ? main.name.slice(0, main.name.lastIndexOf("/") + 1) : "";
+    if (top) files = files.filter((f) => f.name.startsWith(top)).map((f) => ({ name: f.name.slice(top.length), blob: f.blob }));
+  } else {
+    files = [...(e.dataTransfer?.files || [])].map((f) => ({ name: f.name, blob: f }));
+  }
+  if (files.length) openFiles(files);
+});
+
+// MARK: Start
+
+renderHome();
+listenForOpenedFiles(openFiles).catch((error) => toast(error?.message || String(error)));
+if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().show()).catch(() => {});
+
+// Checks from the command line: `?open=sample` opens the robot right away.
+const params = new URLSearchParams(location.search);
+if (params.get("open") === "sample") openItem(sample);
