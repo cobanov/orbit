@@ -13,7 +13,7 @@
   <div class="wrap">
     <header>
       <a class="brand" href="/"><img src="img/favicon-64.png" alt="">orbit</a>
-      <nav><a href="support" aria-current="page">Support</a><a href="privacy">Privacy</a></nav>
+      <nav><a href="app/">Try it</a><a href="https://github.com/cobanov/orbit">GitHub</a><a href="support" aria-current="page">Support</a><a href="privacy">Privacy</a></nav>
     </header>
     <main>
       <h1>Support</h1>
@@ -21,9 +21,17 @@
         <a href="mailto:mertcobanov@gmail.com">mertcobanov@gmail.com</a>, and attach the file if you can.</p>
 
       <h2>Which files open?</h2>
-      <p>glTF 2.0 models: .glb files, and .gltf files that hold everything in one file. A .gltf that keeps its data
-        in separate files (a .bin and images next to it) can't be opened on its own; open the .glb version instead,
-        or export one from your 3D app. Models compressed with Draco don't open yet.</p>
+      <p>glTF 2.0 models (.glb, and .gltf files that hold everything in one file) and STL files, binary or text. STL
+        has no units or "up": orbit reads it in millimeters with Z up, the 3D-printing convention.</p>
+      <p>On iPhone, iPad and Mac, a .gltf that keeps its data in separate files (a .bin and images next to it) can't
+        be opened on its own; open the .glb version instead. On Windows and in the browser it opens when the files
+        are beside it: double-click the .gltf, select them all, or drop the whole folder. The Windows and browser
+        versions also open models compressed with Draco, meshopt or KTX2.</p>
+
+      <h2>Windows says it protected my PC</h2>
+      <p>orbit for Windows isn't signed with a paid certificate yet, so SmartScreen may warn about it the first time.
+        Choose More info, then Run anyway. The installer is built from the public code on
+        <a href="https://github.com/cobanov/orbit">GitHub</a>.</p>
 
       <h2>How do I open a model?</h2>
       <p>Tap Open Model and pick a file in Files, or send a file to orbit from Mail, AirDrop or any app's share
@@ -45,7 +53,7 @@
         files. Swipe one to delete it, or use Settings → Clear Recents. Nothing is uploaded; see
         <a href="privacy">Privacy</a>.</p>
     </main>
-    <footer>orbit is made by Mert Çobanoğlu. <a href="support">Support</a> · <a href="privacy">Privacy</a></footer>
+    <footer>orbit is made by Mert Çobanoğlu and is open source. <a href="https://github.com/cobanov/orbit">GitHub</a> · <a href="support">Support</a> · <a href="privacy">Privacy</a></footer>
   </div>
 </body>
 </html>

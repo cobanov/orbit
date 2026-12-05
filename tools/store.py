@@ -29,8 +29,13 @@ from pathlib import Path
 
 import jwt
 
-KEY_ID = os.environ.get("ASC_KEY_ID", "LS38TKZZ5U")
-ISSUER = os.environ.get("ASC_ISSUER_ID", "93179d25-e1b9-4256-941e-27126dcc7ea6")
+# The API key's IDs come from the environment or ~/.appstoreconnect/orbit.env (ASC_KEY_ID=…, ASC_ISSUER_ID=…).
+_local = Path("~/.appstoreconnect/orbit.env").expanduser()
+_env = dict(line.split("=", 1) for line in _local.read_text().split("\n") if "=" in line and not line.startswith("#")) if _local.exists() else {}
+KEY_ID = os.environ.get("ASC_KEY_ID") or _env.get("ASC_KEY_ID", "").strip()
+ISSUER = os.environ.get("ASC_ISSUER_ID") or _env.get("ASC_ISSUER_ID", "").strip()
+if not KEY_ID or not ISSUER:
+    sys.exit("set ASC_KEY_ID and ASC_ISSUER_ID, or put them in ~/.appstoreconnect/orbit.env")
 KEY = Path(f"~/.appstoreconnect/private_keys/AuthKey_{KEY_ID}.p8").expanduser()
 TEAM = "6U58AKY6F8"
 BUNDLE = "dev.cobanov.orbit"

@@ -11,8 +11,10 @@
 set -e
 TEAM=6U58AKY6F8
 APP_ID=dev.cobanov.orbit
-KEY_ID=LS38TKZZ5U
-ISSUER=93179d25-e1b9-4256-941e-27126dcc7ea6
+# The API key's IDs: from the environment or ~/.appstoreconnect/orbit.env (ASC_KEY_ID=…, ASC_ISSUER_ID=…).
+[[ -f ~/.appstoreconnect/orbit.env ]] && source ~/.appstoreconnect/orbit.env
+KEY_ID=${ASC_KEY_ID:?set ASC_KEY_ID or put it in ~/.appstoreconnect/orbit.env}
+ISSUER=${ASC_ISSUER_ID:?set ASC_ISSUER_ID or put it in ~/.appstoreconnect/orbit.env}
 KEY=$HOME/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8
 KEYCHAIN=$HOME/Library/Keychains/cobanov-signing.keychain-db
 CERT=$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Apple Distribution/ {print $2; exit}')
