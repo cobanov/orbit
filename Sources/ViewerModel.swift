@@ -68,7 +68,11 @@ import UIKit
     @ObservationIgnored private var stopped = false
 
     init() {
+        #if targetEnvironment(macCatalyst)
+        view = CanvasView(frame: .zero)   // Metal is the only renderer there
+        #else
         view = CanvasView(frame: .zero, options: [SCNView.Option.preferredRenderingAPI.rawValue: SCNRenderingAPI.metal.rawValue])
+        #endif
         view.backgroundColor = .clear
         view.antialiasingMode = .multisampling4X
         view.preferredFramesPerSecond = 120
@@ -398,10 +402,10 @@ import UIKit
         case .changed:
             let d = gesture.translation(in: view)
             gesture.setTranslation(.zero, in: view)
-            orbit.orbit(dx: Float(d.x) * k, dy: Float(d.y) * k)
+            if Self.moves(gesture) { move(by: d) } else { orbit.orbit(dx: Float(d.x) * k, dy: Float(d.y) * k) }
         case .ended, .cancelled, .failed:
             touches = max(touches - 1, 0)
-            if gesture.state == .ended {
+            if gesture.state == .ended, !Self.moves(gesture) {
                 let v = gesture.velocity(in: view)
                 orbit.yawVelocity = Float(v.x) * k
                 orbit.pitchVelocity = Float(v.y) * k
@@ -420,16 +424,25 @@ import UIKit
         case .changed:
             let d = gesture.translation(in: view)
             gesture.setTranslation(.zero, in: view)
-            let fov = Float(cameraNode.camera?.fieldOfView ?? 32) * .pi / 180
-            let perPoint = 2 * orbit.pose.distance * tan(fov / 2) / Float(max(view.bounds.height, 1))
-            let right = cameraNode.simdWorldRight
-            let up = cameraNode.simdWorldUp
-            orbit.pan(by: (-Float(d.x) * right + Float(d.y) * up) * perPoint)
+            move(by: d)
         case .ended, .cancelled, .failed:
             touches = max(touches - 1, 0)
             wake()
         default: break
         }
+    }
+
+    /// With a mouse or trackpad, a drag holding ⌥ or ⇧ moves the model instead of turning it.
+    private static func moves(_ gesture: UIGestureRecognizer) -> Bool {
+        !gesture.modifierFlags.intersection([.alternate, .shift]).isEmpty
+    }
+
+    private func move(by d: CGPoint) {
+        let fov = Float(cameraNode.camera?.fieldOfView ?? 32) * .pi / 180
+        let perPoint = 2 * orbit.pose.distance * tan(fov / 2) / Float(max(view.bounds.height, 1))
+        let right = cameraNode.simdWorldRight
+        let up = cameraNode.simdWorldUp
+        orbit.pan(by: (-Float(d.x) * right + Float(d.y) * up) * perPoint)
     }
 
     fileprivate func pinch(_ gesture: UIPinchGestureRecognizer) {
@@ -441,6 +454,24 @@ import UIKit
             wake()
         case .changed:
             orbit.zoom(to: pinchStart / Float(max(gesture.scale, 0.01)))
+        case .ended, .cancelled, .failed:
+            touches = max(touches - 1, 0)
+            wake()
+        default: break
+        }
+    }
+
+    /// A mouse wheel or two fingers on a trackpad zoom: away from you closer, toward you farther.
+    fileprivate func scrollZoom(_ gesture: UIPanGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            touches += 1
+            orbit.stop()
+            wake()
+        case .changed:
+            let dy = Float(gesture.translation(in: view).y)
+            gesture.setTranslation(.zero, in: view)
+            orbit.zoom(to: orbit.pose.distance * exp(-dy * 0.005))
         case .ended, .cancelled, .failed:
             touches = max(touches - 1, 0)
             wake()
@@ -488,9 +519,18 @@ private final class Driver: NSObject, UIGestureRecognizerDelegate, SCNSceneRende
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch(_:)))
         let tap = UITapGestureRecognizer(target: self, action: #selector(doubleTap(_:)))
         tap.numberOfTapsRequired = 2
-        let single = UITapGestureRecognizer(target: self, action: #selector(singleTap(_:)))
-        single.require(toFail: tap)
-        for gesture in [orbit, move, pinch, tap, single] as [UIGestureRecognizer] {
+        // With a mouse or trackpad (a Mac, an iPad with a keyboard): drag to turn, ⌥-drag to move, scroll to zoom.
+        let scroll = UIPanGestureRecognizer(target: self, action: #selector(scrollZoom(_:)))
+        scroll.allowedScrollTypesMask = .all
+        scroll.maximumNumberOfTouches = 0
+        var gestures: [UIGestureRecognizer] = [orbit, move, pinch, tap, scroll]
+        // A tap hides the bars on iPhone and iPad. A Mac window keeps its toolbar: a click there is just a click.
+        if !Platform.isMac {
+            let single = UITapGestureRecognizer(target: self, action: #selector(singleTap(_:)))
+            single.require(toFail: tap)
+            gestures.append(single)
+        }
+        for gesture in gestures {
             gesture.delegate = self
             view.addGestureRecognizer(gesture)
         }
@@ -502,6 +542,7 @@ private final class Driver: NSObject, UIGestureRecognizerDelegate, SCNSceneRende
     @objc func pinch(_ gesture: UIPinchGestureRecognizer) { owner?.pinch(gesture) }
     @objc func doubleTap(_ gesture: UITapGestureRecognizer) { owner?.doubleTap() }
     @objc func singleTap(_ gesture: UITapGestureRecognizer) { owner?.singleTap() }
+    @objc func scrollZoom(_ gesture: UIPanGestureRecognizer) { owner?.scrollZoom(gesture) }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

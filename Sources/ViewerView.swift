@@ -42,29 +42,27 @@ struct ViewerView: View {
         }
         .navigationTitle(source.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
-        // A tap on the model hides the bars; another brings them back.
-        .toolbar(viewer.chromeHidden ? .hidden : .visible, for: .navigationBar)
-        .statusBarHidden(viewer.chromeHidden)
-        .persistentSystemOverlays(viewer.chromeHidden ? .hidden : .automatic)
+        .modifier(Chrome(hidden: viewer.chromeHidden))
+        // The buttons appear once the model is ready rather than switching from disabled to enabled: on a Mac they
+        // are AppKit toolbar items, and changing one while the window lays out its toolbar crashes AppKit.
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Info", systemImage: "info.circle") { showInfo = true }
-                    .disabled(viewer.stats == nil)
-                Menu("More", systemImage: "ellipsis") {
-                    Button("Reset View", systemImage: "scope") { viewer.resetView() }
-                    Toggle("Auto-Rotate", systemImage: "rotate.3d", isOn: $viewer.autoRotate)
-                    Toggle("Wireframe", systemImage: "cube.transparent", isOn: $viewer.wireframe)
-                    if viewer.isSkinned {
-                        Toggle("Show Skeleton", systemImage: "figure.walk", isOn: $viewer.skeleton)
+            if viewer.phase == .ready {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Info", systemImage: "info.circle") { showInfo = true }
+                    Menu("More", systemImage: "ellipsis") {
+                        Button("Reset View", systemImage: "scope") { viewer.resetView() }
+                        Toggle("Auto-Rotate", systemImage: "rotate.3d", isOn: $viewer.autoRotate)
+                        Toggle("Wireframe", systemImage: "cube.transparent", isOn: $viewer.wireframe)
+                        if viewer.isSkinned {
+                            Toggle("Show Skeleton", systemImage: "figure.walk", isOn: $viewer.skeleton)
+                        }
+                        Divider()
+                        Button("Snapshot", systemImage: "camera") {
+                            if let image = viewer.picture() { Share.present([image]) }
+                        }
+                        Button("Share File", systemImage: "square.and.arrow.up") { Share.present([source.url]) }
                     }
-                    Divider()
-                    Button("Snapshot", systemImage: "camera") {
-                        if let image = viewer.picture() { Share.present([image]) }
-                    }
-                    Button("Share File", systemImage: "square.and.arrow.up") { Share.present([source.url]) }
                 }
-                .disabled(viewer.phase != .ready)
             }
         }
         .sheet(isPresented: $showInfo) {
@@ -129,6 +127,39 @@ struct Backdrop: View {
     }
 }
 
+/// On iPhone and iPad the bars float over the model, and a tap on the model hides them. A Mac window keeps its own
+/// toolbar as AppKit lays it out: changing it from here sends that layout round in circles.
+private struct Chrome: ViewModifier {
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        #if targetEnvironment(macCatalyst)
+        content
+        #else
+        content
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbar(hidden ? .hidden : .visible, for: .navigationBar)
+            .statusBarHidden(hidden)
+            .persistentSystemOverlays(hidden ? .hidden : .automatic)
+        #endif
+    }
+}
+
+/// A Mac draws buttons and menus as AppKit controls with borders and arrows. In the bar they should look as they do
+/// on iPhone: tinted symbols and words that SwiftUI draws itself.
+private struct MacControls: ViewModifier {
+    func body(content: Content) -> some View {
+        #if targetEnvironment(macCatalyst)
+        content
+            .buttonStyle(.plain)
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+        #else
+        content
+        #endif
+    }
+}
+
 struct AnimationBar: View {
     @Bindable var viewer: ViewerModel
     private static let speeds: [Double] = [0.25, 0.5, 1, 1.5, 2]
@@ -141,6 +172,7 @@ struct AnimationBar: View {
                 } label: {
                     Image(systemName: viewer.playing ? "pause.fill" : "play.fill")
                         .font(.title3)
+                        .foregroundStyle(.tint)
                         .frame(width: 44, height: 44)
                         .contentTransition(.symbolEffect(.replace))
                 }
@@ -185,6 +217,7 @@ struct AnimationBar: View {
                 } label: {
                     Text(Self.label(viewer.speed))
                         .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tint)
                         .monospacedDigit()
                         .frame(minWidth: 36)
                 }
@@ -205,6 +238,7 @@ struct AnimationBar: View {
         .padding(.top, 6)
         .padding(.bottom, 12)
         .frame(maxWidth: 560)
+        .modifier(MacControls())
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
     }
 
@@ -231,6 +265,7 @@ private struct ClipLabel: View {
             Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
         }
         .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.tint)
     }
 }
 
@@ -331,8 +366,8 @@ struct InfoSheet: View {
                 Section("File") {
                     LabeledContent("Name", value: stats.fileName)
                     LabeledContent("Size", value: Format.bytes(stats.fileSize))
-                    LabeledContent("Format", value: stats.isBinary ? "glTF Binary" : "glTF")
-                    LabeledContent("glTF Version", value: stats.version)
+                    LabeledContent("Format", value: stats.format)
+                    if let version = stats.version { LabeledContent("glTF Version", value: version) }
                     if let generator = stats.generator { LabeledContent("Made With", value: generator) }
                     if let copyright = stats.copyright { LabeledContent("Copyright", value: copyright) }
                 }

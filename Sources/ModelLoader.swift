@@ -19,10 +19,12 @@ nonisolated struct ClipInfo: Hashable, Sendable {
 nonisolated struct ModelStats: Sendable {
     var fileName: String
     var fileSize: Int64
-    var isBinary: Bool
+    /// "glTF Binary", "glTF", "STL Binary" or "STL Text".
+    var format: String
     var generator: String?
     var copyright: String?
-    var version: String
+    /// The glTF version; STL has none.
+    var version: String?
     var meshes: Int
     var triangles: Int
     var vertices: Int
@@ -66,6 +68,7 @@ nonisolated enum LoadError: LocalizedError {
 
 nonisolated enum ModelLoader {
     @concurrent static func load(_ url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> LoadedModel {
+        if url.pathExtension.lowercased() == "stl" { return try STLLoader.load(url, progress: progress) }
         let asset = try await loadAsset(url, progress: progress)
         let source = GLTFSCNSceneSource(asset: asset)
         guard let scene = source.defaultScene ?? source.scenes.first else { throw LoadError.empty }
@@ -153,7 +156,7 @@ nonisolated enum ModelLoader {
         return ModelStats(
             fileName: url.lastPathComponent,
             fileSize: fileSize,
-            isBinary: url.pathExtension.lowercased() == "glb",
+            format: url.pathExtension.lowercased() == "glb" ? "glTF Binary" : "glTF",
             generator: generator?.isEmpty == false ? generator : nil,
             copyright: copyright?.isEmpty == false ? copyright : nil,
             version: asset.version,
@@ -175,6 +178,17 @@ nonisolated enum ModelLoader {
 /// Where a model is: its box, and a few thousand points on its surface (or its parts' box corners) that the camera
 /// frames, so a long or lopsided shape still sits in the middle of the view.
 nonisolated struct Extent: Sendable {
+    /// An IEEE 754 half-precision float, decoded by hand: Swift's Float16 doesn't exist on Intel Macs.
+    static func half(_ bits: UInt16) -> Float {
+        let sign: Float = bits & 0x8000 == 0 ? 1 : -1
+        let exponent = Int(bits >> 10 & 0x1F), fraction = Float(bits & 0x3FF)
+        switch exponent {
+        case 0: return sign * fraction * 0x1p-24
+        case 31: return fraction == 0 ? sign * .infinity : .nan
+        default: return sign * (1 + fraction / 1024) * Float(sign: .plus, exponent: exponent - 15, significand: 1)
+        }
+    }
+
     var min: SIMD3<Float>
     var max: SIMD3<Float>
     var points: [SIMD3<Float>]
@@ -279,7 +293,7 @@ nonisolated struct Extent: Sendable {
             guard at + source.bytesPerComponent <= bytes.count else { return nil }
             switch (source.usesFloatComponents, source.bytesPerComponent) {
             case (true, 4): return bytes.loadUnaligned(fromByteOffset: at, as: Float.self)
-            case (true, 2): return Float(bytes.loadUnaligned(fromByteOffset: at, as: Float16.self))
+            case (true, 2): return Extent.half(bytes.loadUnaligned(fromByteOffset: at, as: UInt16.self))
             case (false, 1): return Float(bytes.load(fromByteOffset: at, as: UInt8.self))
             case (false, 2): return Float(bytes.loadUnaligned(fromByteOffset: at, as: UInt16.self))
             case (false, 4): return Float(bytes.loadUnaligned(fromByteOffset: at, as: UInt32.self))

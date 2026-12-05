@@ -29,7 +29,8 @@ shoot() {  # device name, device type, file prefix
       "-open sample -info" 4.0 \
       "" 3; do
     n=$((n + 1))
-    xcrun simctl launch "$name" dev.cobanov.orbit ${=args} >/dev/null
+    # The listing is in English: US number formats whatever the simulator's region ("1.1 MB", not "1,1 MB").
+    xcrun simctl launch "$name" dev.cobanov.orbit ${=args} -AppleLanguages '(en)' -AppleLocale en_US >/dev/null
     sleep $wait
     xcrun simctl io "$name" screenshot "$OUT/$prefix-$n.png" >/dev/null 2>&1
     xcrun simctl terminate "$name" dev.cobanov.orbit

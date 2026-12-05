@@ -33,12 +33,16 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: orbit
+        CFBundleName: orbit
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.graphics-design
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         LSSupportsOpeningDocumentsInPlace: true
+        # Snapshot's share sheet offers Save Image, which adds to Photos and needs this text (without it iOS ends the app).
+        NSPhotoLibraryAddUsageDescription: orbit saves the snapshots you take to your photo library.
         UISupportedInterfaceOrientations:
           [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown,
            UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -73,7 +77,13 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.orbit
-        TARGETED_DEVICE_FAMILY: "1,2"
+        # iPhone, iPad, and a Mac app built with Mac Catalyst in the Mac idiom. The Mac app keeps the iOS bundle ID,
+        # so it is the same App Store record and one purchase covers both.
+        TARGETED_DEVICE_FAMILY: "1,2,6"
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Orbit-mac.entitlements
         PRODUCT_NAME: Orbit
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   OrbitTests:

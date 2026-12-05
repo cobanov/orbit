@@ -1,17 +1,16 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct HomeView: View {
     @Environment(Library.self) private var library
     @Environment(Router.self) private var router
-    @State private var picking = false
-    @State private var showSettings = false
 
     var body: some View {
         @Bindable var router = router
         NavigationStack(path: $router.path) {
             List {
                 Section {
-                    Button { picking = true } label: {
+                    Button { router.picking = true } label: {
                         HStack(spacing: 14) {
                             Image(systemName: "cube.transparent")
                                 .font(.system(size: 24, weight: .medium))
@@ -22,7 +21,7 @@ struct HomeView: View {
                                 Text("Open Model")
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(Color.primary)
-                                Text(".glb or .gltf from Files")
+                                Text(Platform.isMac ? ".glb, .gltf or .stl file" : ".glb, .gltf or .stl from Files")
                                     .font(.subheadline)
                                     .foregroundStyle(Color.secondary)
                             }
@@ -62,31 +61,34 @@ struct HomeView: View {
                 } header: {
                     Text("Sample")
                 } footer: {
-                    Text("Share a .glb or .gltf file to orbit from Files, Mail, AirDrop or any app, and it opens here.")
+                    Text(Platform.isMac
+                         ? "Drop a .glb, .gltf or .stl file on this window, or open one with orbit from the Finder."
+                         : "Share a .glb, .gltf or .stl file to orbit from Files, Mail, AirDrop or any app, and it opens here.")
                 }
             }
             .navigationTitle("orbit")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Settings", systemImage: "gearshape") { showSettings = true }
+                    Button("Settings", systemImage: "gearshape") { router.showSettings = true }
                 }
             }
             .navigationDestination(for: ModelSource.self) { source in
                 ViewerView(source: source)
             }
         }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.glb, .gltf]) { result in
+        .onDrop(of: UTType.models, isTargeted: nil) { router.open(dropped: $0, into: library) }
+        .fileImporter(isPresented: $router.picking, allowedContentTypes: UTType.models) { result in
             switch result {
             case .success(let url): router.open(url, into: library)
             case .failure(let error): router.error = error.localizedDescription
             }
         }
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $router.showSettings) { SettingsView() }
         #if DEBUG
         .task {
             // Simulator checks: `-open sample` or `-open /path/to/file.glb`.
             let args = ProcessInfo.processInfo.arguments
-            if args.contains("-settings") { showSettings = true }
+            if args.contains("-settings") { router.showSettings = true }
             if let index = args.firstIndex(of: "-open"), index + 1 < args.count {
                 let value = args[index + 1]
                 if value == "sample" { router.path = [.sample] } else { router.open(URL(fileURLWithPath: value), into: library) }

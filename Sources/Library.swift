@@ -5,6 +5,10 @@ import UniformTypeIdentifiers
 extension UTType {
     nonisolated static let glb = UTType(importedAs: "org.khronos.glb")
     nonisolated static let gltf = UTType(importedAs: "org.khronos.gltf")
+    /// The system's own STL type; declared in Info.plist too, for systems that lack it.
+    nonisolated static let stl = UTType(importedAs: "public.standard-tesselated-geometry-format")
+    /// Everything orbit opens.
+    nonisolated static let models: [UTType] = [.glb, .gltf, .stl]
 }
 
 /// A file the viewer can show: a copy in the library, or the bundled sample.
@@ -224,6 +228,29 @@ nonisolated enum ImportError: LocalizedError {
     var path: [ModelSource] = []
     var error: String?
     var importing = false
+    /// The file picker and Settings, also asked for from the menu bar (⌘O, ⌘,) on a Mac or an iPad keyboard.
+    var picking = false
+    var showSettings = false
+
+    /// A .glb, .gltf or .stl dragged onto the window. The system's copy lasts only while it is handed over, so it is
+    /// copied first and imported from there.
+    func open(dropped providers: [NSItemProvider], into library: Library) -> Bool {
+        guard let provider = providers.first,
+              let type = UTType.models.first(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) })
+        else { return false }
+        provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, _ in
+            guard let url else { return }
+            let copy = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+                .appendingPathComponent(url.lastPathComponent)
+            do {
+                try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: url, to: copy)
+            } catch { return }
+            Task { @MainActor in self.open(copy, into: library) }
+        }
+        return true
+    }
 
     func open(_ url: URL, into library: Library) {
         importing = true

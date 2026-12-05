@@ -114,3 +114,49 @@ struct LibraryTests {
     #expect(viewer.queue == [2])
     #expect(viewer.clipIndex == 2)
 }
+
+@Test func halfFloatsDecode() {
+    #expect(Extent.half(0x3C00) == 1)
+    #expect(Extent.half(0xC000) == -2)
+    #expect(Extent.half(0x3555) == 0.333251953125)
+    #expect(Extent.half(0x7BFF) == 65504)
+    #expect(Extent.half(0x0001) == 0x1p-24)
+    #expect(Extent.half(0x8000) == 0)
+    #expect(Extent.half(0x7C00) == .infinity)
+    #expect(Extent.half(0x7E00).isNaN)
+}
+
+/// STL comes in millimeters with Z up, as text or binary: both read the same, in meters with Y up.
+@Test func stlTextAndBinaryReadTheSame() throws {
+    let text = """
+    solid bracket
+      facet normal 0 0 1
+        outer loop
+          vertex 0 0 0
+          vertex 10 0 0
+          vertex 0 20 5e1
+        endloop
+      endfacet
+    endsolid bracket
+    """
+    let fromText = try STLLoader.parse(Data(text.utf8))
+    #expect(!fromText.isBinary)
+    #expect(fromText.name == "bracket")
+    #expect(fromText.triangles == 1)
+
+    var binary = Data("solid but actually binary".utf8)
+    binary.append(Data(count: 80 - binary.count))
+    var count = UInt32(1).littleEndian
+    binary.append(Data(bytes: &count, count: 4))
+    for value: Float in [0, 0, 1, 0, 0, 0, 10, 0, 0, 0, 20, 50] {
+        var bits = value.bitPattern.littleEndian
+        binary.append(Data(bytes: &bits, count: 4))
+    }
+    binary.append(Data(count: 2))
+    let fromBinary = try STLLoader.parse(binary)
+    #expect(fromBinary.isBinary)
+    #expect(fromBinary.positions == fromText.positions)
+    // (0, 20, 50) mm, Z up → (0, 0.05, -0.02) m, Y up.
+    let corner = fromText.positions[2]
+    #expect(abs(corner.y - 0.05) < 1e-6 && abs(corner.z + 0.02) < 1e-6)
+}
