@@ -10,7 +10,7 @@ Drop a file, a model folder or a ZIP on [the homepage](https://orbit.cobanov.dev
 Use Material, Clay and Wireframe to inspect a mesh. The camera menu offers six fixed views.
 The bundled Turbine and Camera samples work offline in the installed apps.
 
-## File support in 1.1.2
+## File support in 1.1.3
 
 | File | Preview |
 | --- | --- |

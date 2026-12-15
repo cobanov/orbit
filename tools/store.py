@@ -47,7 +47,7 @@ if MAC:
 PLATFORM = "MAC_OS" if MAC else "IOS"
 KEYCHAIN = Path("~/Library/Keychains/cobanov-signing.keychain-db").expanduser()
 BUCKETMARK = "6787063089"  # whose review contact is copied
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 SITE = "https://orbit.cobanov.dev"
 
 TEXT = {

@@ -1,6 +1,40 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct CreatorLink: View {
+    enum Placement { case byline, about }
+    let placement: Placement
+    static let name = "Mert Cobanov"
+    private static let website = URL(string: "https://cobanov.dev/")!
+
+    var body: some View {
+        Link(destination: Self.website) {
+            switch placement {
+            case .byline:
+                Text("by \(Self.name)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            case .about:
+                LabeledContent {
+                    HStack(spacing: 5) {
+                        Text(Self.name).fontWeight(.semibold)
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(.tint)
+                } label: {
+                    Text("Made by").foregroundStyle(Color.primary)
+                }
+            }
+        }
+        .accessibilityLabel("Made by \(Self.name)")
+        .accessibilityHint("Opens cobanov.dev")
+    }
+}
+
 struct HomeView: View {
     @State private var showingAR = false
     @Environment(Library.self) private var library
@@ -103,7 +137,8 @@ struct HomeView: View {
             }
             .scrollContentBackground(.hidden)
             .background(scheme == .dark ? Color(red: 0.055, green: 0.063, blue: 0.071) : Color(.systemGroupedBackground))
-            .navigationTitle("Orbit")
+            // Catalyst uses the native window title instead of the principal toolbar view.
+            .navigationTitle(Platform.isMac ? "Orbit by \(CreatorLink.name)" : "Orbit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -112,6 +147,7 @@ struct HomeView: View {
                             Image(uiImage: mark).resizable().frame(width: 30, height: 30).clipShape(.rect(cornerRadius: 7))
                         }
                         Text("Orbit").font(.title3.bold())
+                        CreatorLink(placement: .byline)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
