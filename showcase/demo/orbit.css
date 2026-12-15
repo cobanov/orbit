@@ -18,6 +18,8 @@
   .axes line{stroke-width:1.2}
   .axes text{stroke:none}
   .readout {left:18px;top:16px}
+  .readout a {pointer-events:auto;color:inherit;text-decoration:none}
+  .readout a:hover {color:#c0f769}
   .readout span{color:#949ba1;padding-left:6px}
   .reset {position:absolute;right:12px;top:9px;padding:0}
   .gesture {right:18px;bottom:27px;color:#abb1b5;font-size:12px;gap:8px}

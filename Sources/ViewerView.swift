@@ -32,6 +32,30 @@ struct ViewerView: View {
                 EmptyView()
             }
         }
+        .overlay(alignment: .top) {
+            if viewer.phase == .ready, !viewer.chromeHidden {
+                HStack(spacing: 8) {
+                    Picker("Shading", selection: $viewer.mode) {
+                        ForEach(ViewerModel.Surface.allCases, id: \.self) { surface in
+                            Text(LocalizedStringKey(surface.rawValue)).tag(surface)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 300)
+                    Menu("Camera angle", systemImage: "viewfinder") {
+                        Button("Reset View", systemImage: "scope") { viewer.resetView() }
+                        Divider()
+                        ForEach(ViewerModel.Angle.allCases.dropFirst(), id: \.self) { angle in
+                            Button(LocalizedStringKey(angle.rawValue)) { viewer.setAngle(angle) }
+                        }
+                    }
+                    .labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44)
+                    .background(.thinMaterial, in: .circle)
+                }
+                .padding(.horizontal, 12).padding(.top, 6)
+            }
+        }
         .overlay(alignment: .bottom) {
             if viewer.phase == .ready, !viewer.clips.isEmpty, !viewer.chromeHidden {
                 AnimationBar(viewer: viewer)
@@ -52,7 +76,6 @@ struct ViewerView: View {
                     Menu("More", systemImage: "ellipsis") {
                         Button("Reset View", systemImage: "scope") { viewer.resetView() }
                         Toggle("Auto-Rotate", systemImage: "rotate.3d", isOn: $viewer.autoRotate)
-                        Toggle("Wireframe", systemImage: "cube.transparent", isOn: $viewer.wireframe)
                         if viewer.isSkinned {
                             Toggle("Show Skeleton", systemImage: "figure.walk", isOn: $viewer.skeleton)
                         }
@@ -118,7 +141,7 @@ struct Backdrop: View {
     static let tile = Color(red: 0.753, green: 0.969, blue: 0.412)
 
     static func colors(dark: Bool) -> [UIColor] {
-        dark ? [UIColor(white: 0.17, alpha: 1), UIColor(white: 0.05, alpha: 1)]
+        dark ? [UIColor(red: 0.16, green: 0.185, blue: 0.2, alpha: 1), UIColor(red: 0.05, green: 0.06, blue: 0.07, alpha: 1)]
              : [UIColor(white: 0.985, alpha: 1), UIColor(red: 0.886, green: 0.886, blue: 0.906, alpha: 1)]
     }
 

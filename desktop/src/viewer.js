@@ -4,7 +4,15 @@ import { studioEnvironment } from "./studio.js";
 import { loadModel } from "./loaders.js";
 
 const FOV = 32;
-const HOME_YAW = 0.45, HOME_PITCH = 0.2;
+const ANGLES = {
+  Home: [0.62, 0.32],
+  Front: [0, 0],
+  Right: [Math.PI / 2, 0],
+  Back: [Math.PI, 0],
+  Left: [-Math.PI / 2, 0],
+  Top: [0, Math.PI / 2 - .001],
+  Bottom: [0, -Math.PI / 2 + .001],
+};
 
 /**
  * The 3D view: one model in orbit's studio, framed so all of it sits in the free part of the window, with its
@@ -39,16 +47,21 @@ export class Viewer extends EventTarget {
     this.controls.zoomSpeed = 0.9;
     this.controls.screenSpacePanning = true;
     this.controls.autoRotateSpeed = 0.8;
-    this.controls.minPolarAngle = Math.PI / 2 - 1.45;
-    this.controls.maxPolarAngle = Math.PI / 2 + 0.25;
+    this.controls.minPolarAngle = .0005;
+    this.controls.maxPolarAngle = Math.PI - .0005;
     this.controls.addEventListener("start", () => { this.homing = null; });
+    this.originals = new Map();
+    this.clay = new THREE.MeshStandardMaterial({color: 0x97a1af, roughness: .68, side: THREE.DoubleSide});
+    this.lines = new THREE.MeshBasicMaterial({color: 0xb9e972, wireframe:true, toneMapped:false});
+    this.direction = "Home";
+    this.mode = "Material";
 
     // Key light, high and a little to the front left: its soft shadow grounds the model on an invisible floor.
     this.key = new THREE.DirectionalLight(0xffffff, 1.2);
     this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.mapSize.set(1024, 1024);
     this.key.shadow.radius = 10;
-    this.key.shadow.blurSamples = 16;
+    this.key.shadow.blurSamples = 8;
     this.key.shadow.bias = -0.0002;
     this.scene.add(this.key, this.key.target);
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.3 }));
@@ -84,6 +97,7 @@ export class Viewer extends EventTarget {
     this.fill.intensity = ["OBJ","FBX"].includes(stats.format) ? 2.4 : window.orbitFiles ? 1.5 : 0;
     root.traverse((o) => {
       if (o.isMesh) {
+        this.originals.set(o, o.material);
         o.castShadow = true;
         o.receiveShadow = false;
         // A skinned mesh's box is its bind pose; the culling box would hide it when it walks away from there.
@@ -115,7 +129,12 @@ export class Viewer extends EventTarget {
   }
 
   clear() {
-    if (this.skeletonHelper) { this.scene.remove(this.skeletonHelper); this.skeletonHelper = null; }
+    this.skeleton = false;
+    this.controls.autoRotate = false;
+    this.homing = null;
+    this.direction = "Home";
+    this.setMode("Material");
+    this.originals.clear();
     if (this.model) {
       this.scene.remove(this.model);
       this.model.traverse((o) => {
@@ -133,7 +152,7 @@ export class Viewer extends EventTarget {
     this.actions = [];
     this.queue = [];
     this.playing = false;
-    this._wireframe = false;
+
     this.floor.visible = true;
     this.stats = null;
   }
@@ -143,6 +162,8 @@ export class Viewer extends EventTarget {
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
     this.controls.dispose();
+    this.clay.dispose();
+    this.lines.dispose();
     this.renderer.dispose();
   }
 
@@ -190,14 +211,15 @@ export class Viewer extends EventTarget {
     const center = box.getCenter(new THREE.Vector3());
     const radius = Math.max(size.length() / 2, 1e-4);
 
-    const back = new THREE.Vector3(Math.cos(HOME_PITCH) * Math.sin(HOME_YAW), Math.sin(HOME_PITCH), Math.cos(HOME_PITCH) * Math.cos(HOME_YAW));
+    const [yaw, pitch] = ANGLES[this.direction];
+    const back = new THREE.Vector3(Math.cos(pitch)*Math.sin(yaw), Math.sin(pitch), Math.cos(pitch)*Math.cos(yaw));
     const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
     const up = back.clone().cross(right);
     const height = this.canvas.clientHeight || 1, width = this.canvas.clientWidth || 1;
     const aspect = width / height;
     const half = Math.tan(THREE.MathUtils.degToRad(FOV) / 2);
     const freeTop = 1 - (2 * this.band.top) / height, freeBottom = -1 + (2 * this.band.bottom) / height;
-    const bandHalf = (freeTop - freeBottom) / 2, lift = (freeTop + freeBottom) / 2;
+    const bandHalf = Math.max(.23, (freeTop - freeBottom) / 2), lift = (freeTop + freeBottom) / 2;
     const tanY = half * bandHalf * 0.9, tanX = half * aspect * 0.9;
     const sample = points.length ? points : [box.min, box.max];
 
@@ -256,12 +278,41 @@ export class Viewer extends EventTarget {
   setBand(top, bottom) {
     const changed = top !== this.band.top || bottom !== this.band.bottom;
     this.band = { top, bottom };
-    if (changed && this.model) this.frameModel(false);
+    if (changed && this.model) this.reframe();
+  }
+
+  setDirection(name) {
+    if (!this.model || !Object.hasOwn(ANGLES, name)) return;
+    this.controls.autoRotate = false;
+    this.homing = null;
+    this.direction = name;
+    // Flush residual orbit damping before snapping to a measured projection.
+    this.controls.enableDamping = false;
+    this.controls.update();
+    this.controls.enableDamping = true;
+    this.frameModel(true);
+    this.dispatch("options");
   }
 
   resetView() {
-    if (!this.home) return;
+    if (!this.model) return;
+    this.direction = "Home";
+    this.controls.autoRotate = false;
+    this.frameModel(false);
+    this.dispatch("options");
     this.homing = { from: this.camera.position.clone(), fromTarget: this.controls.target.clone(), t: 0 };
+  }
+
+  // Preserve the user's orientation, relative zoom and pan when the usable area changes.
+  reframe() {
+    const previous = this.home;
+    if (!previous) return this.frameModel(true);
+    this.frameModel(false);
+    const ratio = this.home.position.distanceTo(this.home.target) / previous.position.distanceTo(previous.target);
+    for (const point of [this.controls.target, this.camera.position]) {
+      point.sub(previous.target).multiplyScalar(ratio).add(this.home.target);
+    }
+    this.camera.lookAt(this.controls.target);
   }
 
   resize() {
@@ -271,22 +322,27 @@ export class Viewer extends EventTarget {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    if (this.model) {
-      const wasHome = this.home && this.camera.position.distanceTo(this.home.position) < 1e-3;
-      this.frameModel(wasHome);
-    }
+    if (this.model) this.reframe();
   }
 
   // MARK: Options
 
   get autoRotate() { return this.controls.autoRotate; }
-  set autoRotate(on) { this.controls.autoRotate = on; }
+  set autoRotate(on) { this.controls.autoRotate = on; this.dispatch("options"); }
 
-  get wireframe() { return !!this._wireframe; }
-  set wireframe(on) {
-    this._wireframe = on;
-    this.model?.traverse((o) => { for (const m of [].concat(o.material || [])) m.wireframe = on; });
-    this.floor.visible = !on;
+  get wireframe() { return this.mode === "Wireframe"; }
+  set wireframe(on) { this.setMode(on ? "Wireframe" : "Material"); }
+
+  setMode(mode) {
+    if (!["Material", "Clay", "Wireframe"].includes(mode)) return;
+    if (mode !== "Material" && !this.originals.size) return;
+    this.mode = mode;
+    // Swap only the binding. Keep imported arrays, textures, rig and morph targets intact.
+    for (const [mesh, original] of this.originals) {
+      mesh.material = mode === "Material" ? original : mode === "Clay" ? this.clay : this.lines;
+    }
+    this.floor.visible = !this.wireframe;
+    this.dispatch("options");
   }
 
   get skeleton() { return !!this.skeletonHelper; }
@@ -448,6 +504,7 @@ export class Viewer extends EventTarget {
   // MARK: Loop
 
   frame() {
+    if (!this.model) return;
     this.clock.update();
     const dt = Math.min(this.clock.getDelta(), 0.1);
     this.advance(dt);

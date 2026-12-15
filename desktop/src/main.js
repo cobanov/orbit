@@ -1,4 +1,5 @@
-import { t, preference, locale } from "./i18n.js";
+import { bindDrop } from "./files.js";
+import { t, preference, locale, settings } from "./i18n.js";
 import "./style.css";
 import { Viewer } from "./viewer.js";
 import { ACCEPT, LoadError, mainFile } from "./loaders.js";
@@ -8,11 +9,15 @@ import { isMac, isTauri, listenForOpenedFiles, openLink, saveImage } from "./pla
 // MARK: Little helpers
 
 const icons = {
-  plus: '<path d="M12 5v14M5 12h14"/>',
+  fit: '<path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>',
+  rotate: '<path d="M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2"></path><path d="m15.194 13.707 3.814 1.86-1.86 3.814"></path><path d="M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4"></path>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle>',
+  angle: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path>',
+  info: '<rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M15 3v18"></path>',
+  folder: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path>',
+  more: '<circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle>',
+  gear: '<path d="M20 7h-9"></path><path d="M14 17H5"></path><circle cx="17" cy="17" r="3"></circle><circle cx="7" cy="7" r="3"></circle>',
   back: '<path d="M15 5l-7 7 7 7"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
-  more: '<circle cx="5" cy="12" r="1.3" class="dot"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -65,7 +70,7 @@ function toast(message) {
 // MARK: Theme
 
 const root = document.documentElement;
-let dark = window.orbitDark ?? (localStorage.getItem("darkTheme") !== "0");
+let dark = window.orbitDark ?? (settings.read("darkTheme") !== "0");
 function applyTheme() {
   root.classList.toggle("dark", dark);
   if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().setTheme(dark ? "dark" : "light")).catch(() => {});
@@ -83,14 +88,13 @@ app.innerHTML = `
   <div class="home">
     <div class="wrap">
       <header>
-        <img src="icon.png" alt="" />
+        <img src="mark.svg" alt="" />
         <h1>Orbit</h1>
         <button class="round" data-act="settings" title="${t("Settings")} (${mod},)" aria-label="${t("Settings")}">${icon("gear")}</button>
       </header>
       <button class="open" data-act="pick">
-        <div class="plus">${icon("plus")}</div>
-        <div><b>${t("Open Model")}</b><span>GLB, glTF, OBJ + MTL, STL, USDZ, 3MF, PLY, FBX, STEP, IGES / ZIP</span></div>
-        <kbd>${mod}O</kbd>
+        <b>${icon("folder")} ${t("Open Model")} <kbd>${mod}O</kbd></b>
+        <span>${t("Drop a model with its textures, or a ZIP.")}</span>
       </button>
       <h2 class="recent-title" hidden>${t("Recent")}</h2>
       <div class="grid recent-models"></div>
@@ -99,18 +103,27 @@ app.innerHTML = `
     </div>
   </div>
   <div class="viewer hidden">
-    <canvas tabindex="0" aria-label="${t("3D view: drag to turn, scroll to zoom, right-drag or Shift-drag to pan")}"></canvas>
-    <div class="status"></div>
+    <div class="viewport"><canvas tabindex="0" aria-label="${t("3D view: drag to turn, scroll to zoom, right-drag or Shift-drag to pan")}"></canvas></div>
+    <div class="status" role="status"></div>
     <div class="topbar">
-      <button class="back glass" data-act="home" title="${t("Back")} (Esc)" aria-label="${t("Back")}">${icon("back")}</button>
-      <div class="title"></div>
-      <div class="group glass hidden">
+      <button class="back" data-act="home" title="${t("Back")} (Esc)" aria-label="${t("Back")}">${icon("back")}</button>
+      <div class="document"><div class="title"></div><small></small></div>
+      <div class="surfaces" role="group" aria-label="${t("Shading")}">
+        ${["Material","Clay","Wireframe"].map(mode=>`<button data-mode="${mode}">${t(mode)}</button>`).join("")}
+      </div>
+      <div class="group hidden">
+        <button data-act="snapshot" title="${t("Snapshot")} (${mod}S)" aria-label="${t("Snapshot")}">${icon("camera")}</button>
         <button data-act="info" title="${t("Info")} (I)" aria-label="${t("Info")}">${icon("info")}</button>
         <button data-act="more" aria-label="${t("More")}">${icon("more")}</button>
       </div>
     </div>
+    <div class="tools glass">
+      <button data-act="angle" aria-haspopup="menu" aria-label="${t("Camera angle")}" title="${t("Camera angle")}">${icon("angle")}</button>
+      <button data-act="fit" aria-label="${t("Reset View")}" title="${t("Reset View")} (R)">${icon("fit")}</button>
+      <button data-act="rotate" aria-label="${t("Auto-Rotate")}" title="${t("Auto-Rotate")} (A)">${icon("rotate")}</button>
+    </div>
     <div class="animbar glass hidden"></div>
-    <aside class="sheet glass" aria-label="${t("Info")}"></aside>
+    <aside inert class="sheet glass" aria-label="${t("Info")}"></aside>
   </div>
   <div class="drop-veil"><div>${t("Drop to open in orbit")}</div></div>
   <input type="file" class="hidden" multiple accept="${ACCEPT}" />
@@ -132,7 +145,7 @@ async function renderHome() {
   let items = [];
   try { items = await library.list(); } catch { /* storage off: the sample still opens */ }
   const modelCard = (item) => {
-    const meta = item.sample ? t("Sample") : `${format.bytes(item.size)} · ${format.day(item.openedAt)}`;
+    const meta = item.sample ? "GLB" : `${format.bytes(item.size)} · ${format.day(item.openedAt)}`;
     const thumb = item.thumbnail;
     const card = h(`
       <button class="card" title="${esc(item.fileName || item.name)}">
@@ -189,12 +202,14 @@ async function show(files, info) {
   if (!viewer) {
     viewer = new Viewer(canvas);
     window.orbitViewer = viewer; // for checks from the console
+    viewer.addEventListener("options", syncTools);
     viewer.addEventListener("time", updateTime);
     viewer.addEventListener("clipchange", updateClip);
     viewer.addEventListener("queue", updateClip);
     viewer.addEventListener("playing", updatePlaying);
   }
   title.textContent = info.name;
+  $(".document small").textContent = "";
   document.title = `${info.name} – Orbit`;
   group.classList.add("hidden");
   animbar.classList.add("hidden");
@@ -214,10 +229,14 @@ async function show(files, info) {
   if (token !== loadToken) return;
   status.innerHTML = "";
   group.classList.remove("hidden");
+  const stats = viewer.stats;
+  const metric = stats.triangles ? "tris" : "Vertices";
+  $(".document small").textContent = `${stats.format}  ·  ${(stats.triangles || stats.vertices).toLocaleString(locale)} ${t(metric)}`;
+  canvas.classList.add("shown");
+  syncTools();
   buildAnimbar();
   layoutBand();
   viewer.frameModel(true);
-  canvas.classList.add("shown");
   canvas.focus({ preventScroll: true });
   if (info.id && info.id !== "sample") {
     // A picture for Recent once the model has faded in.
@@ -241,7 +260,7 @@ function goHome() {
 /** The part of the view left between the top bar and the animation bar. */
 function layoutBand() {
   if (!viewer) return;
-  const top = 68;
+  const top = $(".topbar").offsetHeight + 12;
   const bottom = animbar.classList.contains("hidden") ? 16 : animbar.offsetHeight + 28;
   viewer.setBand(top, bottom);
 }
@@ -249,7 +268,16 @@ window.addEventListener("resize", layoutBand);
 
 // MARK: Animation bar
 
+function syncTools() {
+  for (const button of viewerEl.querySelectorAll("[data-mode]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === viewer.mode));
+    button.disabled = button.dataset.mode !== "Material" && !viewer.originals.size;
+  }
+  $("[data-act=rotate]").setAttribute("aria-pressed", String(viewer.autoRotate));
+}
+
 function buildAnimbar() {
+  lastLabel = "";
   const clips = viewer.clips;
   if (!clips.length) { animbar.classList.add("hidden"); return; }
   animbar.innerHTML = `
@@ -299,7 +327,7 @@ function updateClip() {
 
 let lastLabel = "";
 function updateTime() {
-  if (!viewer?.clips.length) return;
+  if (!viewer?.clips.length || animbar.classList.contains("hidden")) return;
   const segs = animbar.querySelectorAll(".seg");
   const at = viewer.queue.indexOf(viewer.clipIndex);
   segs.forEach((seg, k) => {
@@ -315,7 +343,11 @@ function updateTime() {
     $(".timeline .head", animbar).style.left = `${x + (track.left - seg.parentElement.parentElement.getBoundingClientRect().left)}px`;
   }
   const label = `${format.seconds(viewer.runTime)} / ${format.seconds(viewer.runDuration)} s`;
-  if (label !== lastLabel) { $(".time", animbar).textContent = label; lastLabel = label; }
+  if (label !== lastLabel) {
+    $(".time", animbar).textContent = label;
+    $(".timeline", animbar).setAttribute("aria-valuenow", String(Math.round(100 * viewer.runTime / (viewer.runDuration || 1))));
+    lastLabel = label;
+  }
 }
 
 function updatePlaying() {
@@ -328,7 +360,7 @@ function updatePlaying() {
 function updateLoop() {
   const loop = $(".loop", animbar);
   loop.classList.toggle("on", viewer.loops);
-  loop.setAttribute("aria-label", viewer.loops ? "Loop On" : "Loop Off");
+  loop.setAttribute("aria-label", t(viewer.loops ? "Loop On" : "Loop Off"));
 }
 
 /** Drag or click anywhere on the line; it moves between clips as it crosses them. */
@@ -375,13 +407,21 @@ function wireTimeline(el) {
 
 // MARK: Menus
 
-function closeMenus() { document.querySelectorAll(".menu").forEach((m) => m.remove()); }
+function closeMenus() {
+  const anchor = $("[data-menu-open]");
+  if (anchor) {
+    delete anchor.dataset.menuOpen;
+    anchor.setAttribute("aria-expanded", "false");
+    if (document.activeElement?.closest(".menu")) anchor.focus();
+  }
+  $(".menu")?.remove();
+}
+window.addEventListener("resize", closeMenus);
 
 /** A small menu under (or above) a button. Items: { label, icon?, checked?, kbd?, small?, disabled?, run, keep? }. */
 function menu(anchor, items, { above = false, align = "right" } = {}) {
   const was = anchor.dataset.menuOpen === "1";
   closeMenus();
-  document.querySelectorAll("[data-menu-open]").forEach((a) => delete a.dataset.menuOpen);
   if (was) return;
   const el = h(`<div class="menu glass" role="menu"></div>`);
   const fill = () => {
@@ -393,8 +433,12 @@ function menu(anchor, items, { above = false, align = "right" } = {}) {
         ${item.kbd ? `<kbd>${esc(item.kbd)}</kbd>` : ""}${item.small ? `<small>${esc(item.small)}</small>` : ""}</button>`);
       b.onclick = (e) => {
         e.stopPropagation();
+        const index = Array.from(el.children).indexOf(b);
         item.run();
-        if (item.keep) fill(); else { closeMenus(); delete anchor.dataset.menuOpen; }
+        if (item.keep) {
+          fill();
+          el.children[index]?.focus();
+        } else closeMenus();
       };
       return b;
     }));
@@ -402,25 +446,35 @@ function menu(anchor, items, { above = false, align = "right" } = {}) {
   fill();
   viewerEl.append(el);
   anchor.dataset.menuOpen = "1";
+  anchor.setAttribute("aria-expanded", "true");
+  el.addEventListener("keydown", event => {
+    if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const buttons = Array.from(el.querySelectorAll("button:enabled"));
+    const next = buttons.indexOf(document.activeElement) + (event.key === "ArrowUp" ? -1 : 1);
+    buttons.at(next % buttons.length)?.focus();
+  });
   const a = anchor.getBoundingClientRect(), host = viewerEl.getBoundingClientRect();
   const m = el.getBoundingClientRect();
   let left = align === "right" ? a.right - m.width : a.left;
   left = Math.max(8, Math.min(left, host.width - m.width - 8));
   el.style.left = `${left}px`;
-  el.style.top = above ? `${a.top - m.height - 8}px` : `${a.bottom + 8}px`;
+  const top = above ? a.top - m.height - 8 : a.bottom + 8;
+  el.style.top = `${Math.max(8, Math.min(top, host.height - m.height - 8))}px`;
+  $("button:enabled", el)?.focus({preventScroll:true});
 }
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest(".menu") && !e.target.closest("[data-menu-open]")) {
     closeMenus();
-    document.querySelectorAll("[data-menu-open]").forEach((a) => delete a.dataset.menuOpen);
   }
 });
 
 function moreMenu(anchor) {
   menu(anchor, () => [
+    ...(window.orbitFiles ? [] : [{ label: t("Open…"), kbd: `${mod}O`, run: pick }, "-"]),
     { label: t("Reset View"), kbd: "R", run: () => viewer.resetView() },
     { label: t("Auto-Rotate"), checked: viewer.autoRotate, kbd: "A", run: () => (viewer.autoRotate = !viewer.autoRotate) },
-    { label: t("Wireframe"), checked: viewer.wireframe, kbd: "W", run: () => (viewer.wireframe = !viewer.wireframe) },
+    { label: t("Wireframe"), disabled: !viewer.originals.size, checked: viewer.wireframe, kbd: "W", run: () => (viewer.wireframe = !viewer.wireframe) },
     ...(viewer.isSkinned ? [{ label: t("Show Skeleton"), checked: viewer.skeleton, kbd: "K", run: () => (viewer.skeleton = !viewer.skeleton) }] : []),
     "-",
     { label: t("Save Snapshot…"), kbd: `${mod}S`, run: snapshot },
@@ -485,18 +539,22 @@ function openInfo() {
       ])}</div>` : ""}
       ${s.extensions.length ? `<div class="section"><h4>${t("Extensions")}</h4>${rows(s.extensions.map((e) => [e, ""]))}</div>` : ""}
     </div>`;
+  sheet.inert = false;
+  $("[data-act=info]").setAttribute("aria-pressed", "true");
   sheet.classList.add("open");
   viewerEl.classList.add("info-open");
 }
 
 function closeInfo() {
+  sheet.inert = true;
+  $("[data-act=info]").setAttribute("aria-pressed", "false");
   sheet.classList.remove("open");
   viewerEl.classList.remove("info-open");
 }
 
 function openSettings() {
   if ($(".scrim")) return;
-  const version = "1.1.0";
+  const version = "1.1.1";
   const scrim = h(`
     <div class="scrim">
       <div class="dialog" role="dialog" aria-label="${t("Settings")}">
@@ -535,13 +593,13 @@ function openSettings() {
   });
   $("input", scrim).addEventListener("change", (e) => {
     dark = e.target.checked;
-    localStorage.setItem("darkTheme", dark ? "1" : "0");
+    settings.write("darkTheme", dark ? "1" : "0");
     applyTheme();
   });
   const language = $("select",scrim);
   language.value = preference;
   language.onchange = () => {
-    localStorage.setItem("language",language.value);
+    settings.write("language",language.value);
     location.reload();
   };
   document.body.append(scrim);
@@ -551,6 +609,8 @@ function openSettings() {
 // MARK: Buttons, keys, drops
 
 app.addEventListener("click", (e) => {
+  const mode = e.target.closest("[data-mode]")?.dataset.mode;
+  if (mode) return viewer.setMode(mode);
   const button = e.target.closest("[data-act]");
   if (!button) return;
   const act = button.dataset.act;
@@ -558,6 +618,12 @@ app.addEventListener("click", (e) => {
   if (act === "settings") openSettings();
   if (act === "home") goHome();
   if (act === "info") openInfo();
+  if (act === "snapshot") snapshot();
+  if (act === "rotate") viewer.autoRotate = !viewer.autoRotate;
+  if (act === "fit") viewer.resetView();
+  if (act === "angle") menu(button, () => ["Front", "Back", "Right", "Left", "Top", "Bottom"].map(name => ({
+    label: t(name === "Back" ? "Rear" : name), run: () => viewer.setDirection(name),
+  })), {align:"left"});
   if (act === "close-info") closeInfo();
   if (act === "more") moreMenu(button);
 });
@@ -577,6 +643,7 @@ document.addEventListener("keydown", (e) => {
   if (cmd && e.key.toLowerCase() === "s") { e.preventDefault(); snapshot(); return; }
   if (cmd || e.altKey) return;
   const key = e.key.toLowerCase();
+  if (key === " " && e.target.closest("button")) return;
   if (key === " " && viewer.clips.length) { e.preventDefault(); viewer.togglePlay(); }
   if (key === "r") viewer.resetView();
   if (key === "a") viewer.autoRotate = !viewer.autoRotate;
@@ -585,40 +652,7 @@ document.addEventListener("keydown", (e) => {
   if (key === "i") openInfo();
 });
 
-// A dropped folder is opened whole, so a .gltf finds its .bin and textures.
-async function readEntry(entry, path = "") {
-  if (entry.isFile) {
-    const file = await new Promise((res, rej) => entry.file(res, rej));
-    return [{ name: path + file.name, blob: file }];
-  }
-  if (!entry.isDirectory) return [];
-  const reader = entry.createReader();
-  const out = [];
-  for (;;) {
-    const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
-    if (!batch.length) break;
-    for (const child of batch) out.push(...(await readEntry(child, `${path}${entry.name}/`)));
-  }
-  return out;
-}
-
-let dragDepth = 0;
-window.addEventListener("dragenter", (e) => { if (e.dataTransfer?.types.includes("Files")) { dragDepth++; document.body.classList.add("dropping"); } });
-window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dropping"); } });
-window.addEventListener("dragover", (e) => e.preventDefault());
-window.addEventListener("drop", async (e) => {
-  e.preventDefault();
-  dragDepth = 0;
-  document.body.classList.remove("dropping");
-  const entries = [...(e.dataTransfer?.items || [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
-  let files = [];
-  if (entries.length) {
-    for (const entry of entries) files.push(...(await readEntry(entry)));
-  } else {
-    files = [...(e.dataTransfer?.files || [])].map((f) => ({ name: f.name, blob: f }));
-  }
-  if (files.length) openFiles(files);
-});
+bindDrop(openFiles, () => toast(t("The file could not be read.")));
 
 // MARK: Start
 
@@ -654,3 +688,19 @@ if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => get
 const params = new URLSearchParams(location.search);
 if (params.get("open") === "sample") openItem(sample);
 if (params.get("open") === "turbine") openItem(turbine);
+
+// Only a random local key crosses navigation. A storage-limited browser can pass
+// the File objects directly through the same-origin embedding element instead.
+const incoming = window.frameElement?.orbitSelection;
+if (incoming) {
+  delete window.frameElement.orbitSelection;
+  openFiles(incoming);
+} else if (location.hash.startsWith("#local=")) {
+  const id = location.hash.slice(7);
+  history.replaceState(null, "", location.pathname);
+  library.files(id).then(files => {
+    const main = files && mainFile(files);
+    if (!main) throw Error();
+    return show(files, { id, name: main.name.split("/").pop().replace(/\.[^.]+$/, "") });
+  }).catch(() => toast(t("The file could not be read.")));
+}

@@ -34,7 +34,33 @@ import UIKit
     var autoRotate = false { didSet { keepAwake(); wake() } }
     /// Bars and status bar hidden by a tap, for a clean look at the model.
     var chromeHidden = false
-    var wireframe = false { didSet { updateDebug() } }
+    enum Surface: String, CaseIterable {
+        case material = "Material", clay = "Clay", wireframe = "Wireframe"
+    }
+
+    enum Angle: String, CaseIterable {
+        case home = "Home", front = "Front", rear = "Rear", right = "Right", left = "Left", top = "Top", bottom = "Bottom"
+
+        var pose: (yaw: Float, pitch: Float) {
+            switch self {
+            case .home: (0.62, 0.32)
+            case .front: (0, 0)
+            case .rear: (.pi, 0)
+            case .left: (-.pi / 2, 0)
+            case .right: (.pi / 2, 0)
+            case .top: (0, OrbitCamera.pitchRange.upperBound)
+            case .bottom: (0, OrbitCamera.pitchRange.lowerBound)
+            }
+        }
+    }
+
+    @ObservationIgnored private var surfaces: [(SCNGeometry, [SCNMaterial])] = []
+    @ObservationIgnored private var angle = Angle.home
+    var mode = Surface.material { didSet { applySurface() } }
+    var wireframe: Bool {
+        get { mode == .wireframe }
+        set { mode = newValue ? .wireframe : .material }
+    }
     var skeleton = false { didSet { updateDebug() } }
     var scrubbing = false { didSet { wake() } }
 
@@ -107,6 +133,13 @@ import UIKit
 
     private func present(_ model: LoadedModel) {
         let scene = model.scene
+        // Capture only the model, before Stage adds the shadow receiver.
+        var seen = Set<ObjectIdentifier>()
+        scene.rootNode.enumerateHierarchy { node, _ in
+            if let geometry = node.geometry, seen.insert(ObjectIdentifier(geometry)).inserted {
+                self.surfaces.append((geometry, geometry.materials))
+            }
+        }
         extent = model.extent
         stage = Stage.dress(scene, camera: cameraNode, center: extent.center, radius: extent.radius, floorY: extent.min.y)
         // Hidden until it is framed in the pose it first shows, then faded in.
@@ -203,11 +236,12 @@ import UIKit
         // Keep the model clear of the navigation bar above and the animation bar below.
         if !chromeHidden { framedInsets = view.safeAreaInsets }
         let height = Float(max(size.height, 1))
-        let top = Float(framedInsets.top) + 56
+        let top = Float(framedInsets.top) + 76
         let bottom = Float(framedInsets.bottom) + (clips.isEmpty ? 24 : 120)
         let band = size.height > 0 ? max((height - top - bottom) / height, 0.4) : 0.7
         let lift = size.height > 0 ? (bottom - top) / height : 0
-        orbit.frame(extent, aspect: aspect, fovY: fov, band: band, lift: lift, keepView: keepView)
+        orbit.frame(extent, aspect: aspect, fovY: fov, band: band, lift: lift, keepView: keepView,
+                    yaw: angle.pose.yaw, pitch: angle.pose.pitch)
     }
 
     func stop() {
@@ -296,14 +330,40 @@ import UIKit
         UIApplication.shared.isIdleTimerDisabled = !stopped && (playing || autoRotate)
     }
 
+    func setAngle(_ next: Angle) {
+        angle = next
+        autoRotate = false
+        frameModel()
+        applyCamera()
+        wake()
+    }
+
     func resetView() {
+        angle = .home
+        autoRotate = false
+        frameModel(keepView: true)
         orbit.goHome()
         wake()
     }
 
+    private func applySurface() {
+        let material = SCNMaterial()
+        material.isDoubleSided = true
+        material.lightingModel = wireframe ? .constant : .physicallyBased
+        material.fillMode = wireframe ? .lines : .fill
+        material.diffuse.contents = wireframe ? UIColor(Backdrop.tile) : UIColor(red: 0.59, green: 0.63, blue: 0.69, alpha: 1)
+        material.roughness.contents = 0.68
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        for (geometry, original) in surfaces {
+            geometry.materials = mode == .material ? original : [material]
+        }
+        SCNTransaction.commit()
+        updateDebug()
+    }
+
     private func updateDebug() {
         var options: SCNDebugOptions = []
-        if wireframe { options.insert(.renderAsWireframe) }
         if skeleton { options.insert(.showSkeletons) }
         view.debugOptions = options
         stage?.floor.isHidden = wireframe

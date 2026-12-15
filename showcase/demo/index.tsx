@@ -1,3 +1,4 @@
+import "./open"
 import { useEffect,useState,useRef } from 'react'
 import {createRoot} from 'react-dom/client'
 import {Play,Pause,RotateCcw,Box,Rotate3d,ArrowUpRight} from 'lucide-react'
@@ -45,7 +46,7 @@ function Model({shot,ready}:{shot?:Shot,ready:()=>void}){
       <circle r="3" fill="#c0f769"/>
     </svg>
     {engine&&<>
-      <div className="readout"><Box/>Turbine.glb<span>{engine.triangles.toLocaleString('en-US')} tris</span></div>
+      <div className="readout"><Box/><a href="/app/?open=turbine" aria-label="Open Turbine in viewer">Turbine.glb ↗</a><span>{engine.triangles.toLocaleString('en-US')} tris</span></div>
       <button className="reset" aria-label="Reset view" title="Reset view" onClick={()=>{setSpin(false);engine.reset()}}><RotateCcw/></button>
       <div className="modes" role="group" aria-label="Viewport controls">
         <button data-target="spin" data-cursor="hand" aria-label={spinning?'Pause':'Play'} title={spinning?'Pause':'Play rotor animation'} onClick={()=>setSpin(!spinning)}>

@@ -6,31 +6,69 @@ struct HomeView: View {
     @Environment(Library.self) private var library
     @Environment(Router.self) private var router
 
+    @Environment(\.colorScheme) private var scheme
+
+    private static func image(_ name: String) -> UIImage? {
+        Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "dist")
+            .flatMap { UIImage(contentsOfFile: $0.path) }
+    }
+
+    private func sample(_ model: ModelSource, preview: String) -> some View {
+        Button { router.path.append(model) } label: {
+            VStack(spacing: 0) {
+                if let image = Self.image(preview) {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity).frame(height: 154)
+                        .background(Backdrop(dark: scheme == .dark))
+                }
+                HStack {
+                    Text(model.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                    Spacer(minLength: 2)
+                    Text("GLB").font(.caption.monospaced()).foregroundStyle(.secondary)
+                }
+                .padding(12)
+            }
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(.rect(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.secondary.opacity(0.18)) }
+        }
+        .buttonStyle(.plain)
+    }
+
     var body: some View {
         @Bindable var router = router
         NavigationStack(path: $router.path) {
             List {
                 Section {
                     Button { router.picking = true } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: "cube.transparent")
-                                .font(.system(size: 24, weight: .medium))
-                                .foregroundStyle(.black)
-                                .frame(width: 52, height: 52)
-                                .background(Backdrop.tile, in: .rect(cornerRadius: 14))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Open Model")
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(Color.primary)
-                                Text("GLB, glTF, OBJ + MTL, STL, USDZ, 3MF, PLY, FBX, STEP, IGES, ZIP")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.secondary)
+                        VStack(spacing: 14) {
+                            if router.importing {
+                                ProgressView()
+                            } else {
+                                Label("Open Model", systemImage: "folder.badge.plus")
+                                    .font(.headline).foregroundStyle(.black)
+                                    .padding(.horizontal, 22).frame(minHeight: 48)
+                                    .background(Backdrop.tile, in: .rect(cornerRadius: 10))
                             }
-                            Spacer()
-                            if router.importing { ProgressView() }
+                            Text("Select one model and its textures together, or open a ZIP.")
+                                .font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                                .frame(maxWidth: 320)
                         }
-                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity).padding(.vertical, 26)
+                        .background {
+                            Canvas { context, size in
+                                var dots = Path()
+                                for x in stride(from: 4.0, to: size.width, by: 16) {
+                                    for y in stride(from: 4.0, to: size.height, by: 16) {
+                                        dots.addEllipse(in: CGRect(x: x, y: y, width: 1.5, height: 1.5))
+                                    }
+                                }
+                                context.fill(dots, with: .color(.secondary.opacity(0.25)))
+                            }
+                        }
                     }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets())
                     .disabled(router.importing)
                 }
 
@@ -54,19 +92,28 @@ struct HomeView: View {
                     }
                 }
 
-                Section {
-                    NavigationLink(value: ModelSource.sample) {
-                        ModelRow(title: "Camera", detail: String(localized: "Sample · 2 animations"),
-                                 thumbnail: library.thumbnail(for: .sample))
+                Section("Sample models") {
+                    HStack(spacing: 12) {
+                        sample(.turbine, preview: "turbine-thumb.webp")
+                        sample(.sample, preview: "camera-thumb.png")
                     }
-                } header: {
-                    Text("Sample")
-                } footer: {
-                    Text("Select one model and its textures together, or open a ZIP.")
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(scheme == .dark ? Color(red: 0.055, green: 0.063, blue: 0.071) : Color(.systemGroupedBackground))
             .navigationTitle("Orbit")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 7) {
+                        if let mark = Self.image("icon.png") {
+                            Image(uiImage: mark).resizable().frame(width: 30, height: 30).clipShape(.rect(cornerRadius: 7))
+                        }
+                        Text("Orbit").font(.title3.bold())
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { router.showSettings = true }
                 }
@@ -106,7 +153,7 @@ struct HomeView: View {
             if args.contains("-settings") { router.showSettings = true }
             if let index = args.firstIndex(of: "-open"), index + 1 < args.count {
                 let value = args[index + 1]
-                if value == "sample" { router.path = [.sample] } else { router.open(URL(fileURLWithPath: value), into: library) }
+                if value == "sample" || value == "turbine" { router.path = [value == "sample" ? .sample : .turbine] } else { router.open(URL(fileURLWithPath: value), into: library) }
             }
         }
         #endif

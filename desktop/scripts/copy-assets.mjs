@@ -16,3 +16,6 @@ for (const file of ["occt-import-js.js", "occt-import-js.wasm", "license.occt.tx
 
 cpSync("../LICENSE", "public/license.txt");
 cpSync("../THIRD_PARTY_NOTICES.txt", "public/notices.txt");
+
+cpSync("../www/img/orbit.svg", "public/mark.svg");
+cpSync("../www/fonts", "public/fonts", {recursive:true});
