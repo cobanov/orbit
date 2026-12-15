@@ -47,23 +47,25 @@ if MAC:
 PLATFORM = "MAC_OS" if MAC else "IOS"
 KEYCHAIN = Path("~/Library/Keychains/cobanov-signing.keychain-db").expanduser()
 BUCKETMARK = "6787063089"  # whose review contact is copied
-VERSION = "1.1.3"
+VERSION = "1.1.4"
 SITE = "https://orbit.cobanov.dev"
 
 TEXT = {
     "en-US": {
         "name": "orbit: 3D Model Viewer",
-        "whatsNew": "Explore the animated Turbine, inspect meshes in Material, Clay or Wireframe and switch between six camera angles. Orbit now uses English on every device.",
+        "whatsNew": "Explore eight offline sample models. Resize the gallery, play animation clips and inspect materials or point clouds.",
         "subtitle": "Meshes, scans and animations",
-        "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,animation,blender,wireframe,cad,inspect,mesh",
-        "promo": "Inspect a 3D model in studio light, turn on wireframe or play its animations. Models open locally on your device.",
-        "description": f"""Open 3D models from Files, Mail or AirDrop. Select a model with its textures or open a ZIP to keep folders together.
+        "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,wireframe,cad,texture,inspect,point cloud,print",
+        "promo": "Open a model, inspect its textures and scrub through its animations. Try all eight sample models offline.",
+        "description": f"""Open a 3D file from Files, Mail or AirDrop. Select the model and its textures together, or open a ZIP to keep the folders intact.
 
-Try the included camera. Play Focus to extend the lens, switch to Spin to turn it around, or pause and inspect the mesh. Drag to orbit, pinch to zoom and double-tap to reset the view.
+Drag to orbit and pinch to zoom. Switch between Material, Clay and Wireframe to inspect a mesh. Pause an animation, scrub through it or play several clips in sequence.
 
-Orbit 1.1 previews GLB, glTF, OBJ with MTL, STL, USDZ, 3MF, PLY, compatible FBX, STEP and IGES files. CAD surfaces are converted to triangles for viewing. On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.
+Explore eight included models. Unfold the solar panels on Satellite, inspect the printed faceplate on Pulse, or look at Caldera as a cloud of colored points.
 
-Your files stay on this device. Clear recent models in Settings. No sign-in, ads or purchases.
+Orbit previews GLB, glTF, OBJ with MTL, STL, USDZ, 3MF, PLY, compatible FBX, STEP and IGES files. CAD surfaces are converted to triangles for viewing. On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.
+
+Models open locally. Use Settings to clear your recent files. No account, ads or in-app purchases.
 
 For noncommercial use under PolyForm Noncommercial 1.0.0.
 License and credits at {SITE}/license
@@ -72,11 +74,19 @@ Privacy policy at {SITE}/privacy""",
 }
 MAC_TEXT = {locale: t | {"description": t["description"]
     .replace("Files, Mail or AirDrop", "Finder, Mail or AirDrop")
-    .replace("pinch to zoom and double-tap", "scroll to zoom and double-click")
+    .replace("pinch to zoom", "scroll to zoom")
     .replace(" On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.", "")}
     for locale, t in TEXT.items()}
-REVIEW_NOTES = f"""No account, ads or purchases. Open Camera under Sample to play Focus and Spin. Drag to rotate, select a clip or scrub the timeline. Use Open Model for local files, including USDZ, 3MF, ZIP or OBJ and textures. The developer created the sample. The local viewer bundles its own resources. No models are uploaded. License and library notices at {SITE}/license."""
-MAC_REVIEW_NOTES = REVIEW_NOTES + " On Mac Catalyst, use File > Open or drag a model onto the window."
+COMMON_REVIEW = """Orbit is an offline 3D file viewer. No account, special hardware, subscription or purchase is needed. All eight original samples are included in the app.
+
+1. Under Sample models, open Satellite. Use the clip menu to select Deploy or Track, then pause and scrub. Open Turbine and switch to Clay or Wireframe. Info shows geometry details.
+2. Open Pulse to try a ZIP containing OBJ, MTL and two PNG textures. Gearset shows a multi-part 3MF, Caldera a colored PLY point cloud, Helix an STL and Lumen a USDZ.
+3. Open Model accepts local files. For assets with dependencies, select the files together or open a ZIP. STEP and IGES are triangulated locally. The extended readers use bundled WebKit content. No model is sent to a server.
+4. Settings includes theme, Clear Recents, developer links, privacy and license details. Use Snapshot in the viewer to share an image."""
+REVIEW_NOTES = COMMON_REVIEW + """
+5. Rotate an iPad to see the gallery rearrange. On a compatible physical device, open Lumen and choose View in AR. Quick Look uses the camera for this optional feature."""
+MAC_REVIEW_NOTES = COMMON_REVIEW + """
+5. Resize the window to see the gallery rearrange. Use File > Open or drag a model from Finder. The sandbox client entitlement allows the WebKit process to start. The embedded viewer loads its code and model data locally."""
 AGE = dict.fromkeys(("alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons",
                      "medicalOrTreatmentInformation", "profanityOrCrudeHumor", "sexualContentGraphicAndNudity",
                      "sexualContentOrNudity", "horrorOrFearThemes", "matureOrSuggestiveThemes", "violenceCartoonOrFantasy",
@@ -204,6 +214,12 @@ def listing(app):
         for field, limit in (("name", 30), ("subtitle", 30), ("keywords", 100), ("promo", 170), ("description", 4000), ("whatsNew", 4000)):
             assert len(t[field]) <= limit, f"{locale} {field}: {len(t[field])} > {limit}"
     v = version(app)
+    # The first App Store release has no What's New field.
+    history = api("GET", f"/v1/apps/{app}/appStoreVersions?filter[platform]={PLATFORM}&limit=200")["data"]
+    published_states = {"READY_FOR_SALE", "REPLACED_WITH_NEW_VERSION",
+                        "DEVELOPER_REMOVED_FROM_SALE", "REMOVED_FROM_SALE"}
+    is_update = any(i["id"] != v["id"] and i["attributes"]["appStoreState"] in published_states
+                    for i in history)
     patch("appStoreVersions", v["id"], {"versionString": VERSION, "copyright": f"{time.gmtime().tm_year} Mert Cobanov",
                                         "releaseType": "AFTER_APPROVAL"})
     info = next(i for i in api("GET", f"/v1/apps/{app}/appInfos")["data"]
@@ -214,7 +230,7 @@ def listing(app):
         upsert_locale(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations", "appStoreVersionLocalizations",
                       "appStoreVersions", v["id"], locale,
                       {"description": t["description"], "keywords": t["keywords"], "promotionalText": t["promo"],
-                       "whatsNew": t["whatsNew"],
+                       **({"whatsNew": t["whatsNew"]} if is_update else {}),
                        "supportUrl": f"{SITE}/support", "marketingUrl": SITE})
         print(f"{locale}: name, subtitle, description, keywords, links")
     patch("appInfos", info["id"], rels={

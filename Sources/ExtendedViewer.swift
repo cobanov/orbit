@@ -85,19 +85,34 @@ struct ExtendedViewer: UIViewRepresentable {
                 file = urls[i]
                 mime = "application/octet-stream"
             } else {
-                let types = ["html":"text/html","css":"text/css","js":"text/javascript","wasm":"application/wasm","png":"image/png"]
+                let types = ["html":"text/html","css":"text/css","js":"text/javascript","wasm":"application/wasm",
+                             "png":"image/png","svg":"image/svg+xml","woff2":"font/woff2"]
                 guard let type = types[url.pathExtension], !path.contains("..") else { task.didFailWithError(URLError(.badURL)); return }
                 file = Bundle.main.resourceURL?.appendingPathComponent("dist").appendingPathComponent(path)
                 mime = type
             }
             guard let file, let data = try? Data(contentsOf: file, options: .mappedIfSafe),
-                  let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [
-                    "Content-Type": mime, "Access-Control-Allow-Origin":"*", "Content-Length":String(data.count)
-                  ]) else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
+                  let response = response(url, mime: mime, size: data.count) else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
             task.didReceive(response)
             task.didReceive(data)
             task.didFinish()
         }
+        private func response(_ url: URL, mime: String, size: Int) -> HTTPURLResponse? {
+            var headers = ["Content-Type": mime, "Access-Control-Allow-Origin": "*", "Content-Length": String(size)]
+            #if targetEnvironment(macCatalyst)
+            // WebKit needs a network process on Mac. Keep all viewer resources local.
+            if mime == "text/html" {
+                headers["Content-Security-Policy"] = [
+                    "default-src orbit-local: blob: data:",
+                    "script-src orbit-local: blob: 'wasm-unsafe-eval'",
+                    "style-src orbit-local: 'unsafe-inline'",
+                    "object-src 'none'", "base-uri 'none'", "form-action 'none'"
+                ].joined(separator: "; ")
+            }
+            #endif
+            return HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: headers)
+        }
+
         func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
     }
 }
