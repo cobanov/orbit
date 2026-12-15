@@ -22,6 +22,7 @@ Website: [orbit.cobanov.dev](https://orbit.cobanov.dev) · Try it in the browser
 | --- | --- |
 | `App/`, `Sources/`, `Tests/` | The iPhone, iPad and Mac app: SwiftUI, SceneKit and [GLTFKit2](https://github.com/warrenm/GLTFKit2). Project file from `project.yml` ([XcodeGen](https://github.com/yonaskolb/XcodeGen)). iOS 26+. |
 | `desktop/` | The Windows app and the web version: [three.js](https://threejs.org) in a [Tauri](https://tauri.app) window. |
+| `showcase/` | Interactive home page preview with the orbit viewer and MIT-licensed Stageshow components. |
 | `www/` | The website, a Cloudflare Worker serving static files. |
 | `tools/` | App Store scripts: listing, screenshots, TestFlight uploads. |
 
@@ -43,6 +44,19 @@ npx tauri build      # installers in src-tauri/target/release/bundle
 ```
 
 Every push to `desktop/` builds the Windows installers on GitHub Actions (`.github/workflows/windows.yml`).
+
+**Website**
+
+From the repository root, build the viewer and home page preview, then serve the site locally.
+
+```bash
+(cd desktop && npm ci && npm run build)
+mkdir -p www/app && cp -R desktop/dist/. www/app/
+(cd showcase && npm ci && npm run build)
+python3 -m http.server 5199 --directory www
+```
+
+Cloudflare resolves the extensionless support and privacy links in production.
 
 ## License
 

@@ -6,5 +6,8 @@ npm ci --silent
 npm run build --silent
 rm -rf ../www/app
 cp -R dist ../www/app
+cd ../showcase
+npm ci --silent
+npm run build --silent
 cd ../www
 wrangler deploy

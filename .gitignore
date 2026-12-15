@@ -4,3 +4,6 @@ build/
 /samples/
 www/.wrangler/
 www/app/
+
+showcase/node_modules/
+www/demo/

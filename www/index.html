@@ -3,45 +3,85 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>orbit: a clean, free 3D model viewer for iPhone, iPad, Mac and Windows</title>
-  <meta name="description" content="Open .glb, .gltf, .obj and .stl files on iPhone, iPad, Mac and Windows, or right in your browser. Turn them in studio light and play their animations. Free and open source; no account, no ads, nothing leaves your device.">
-  <link rel="icon" href="img/favicon-64.png" type="image/png">
-  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-  <link rel="stylesheet" href="site.css">
+  <title>orbit — Free 3D viewer for GLB, glTF, OBJ and STL</title>
+  <meta name="description" content="Turn a 3D model, play its animations and inspect the mesh. A free, open source viewer for GLB, glTF, OBJ and STL. Your files stay on your device.">
+  <link rel="canonical" href="https://orbit.cobanov.dev/">
+  <link rel="icon" href="/img/orbit.svg">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <meta property="og:title" content="orbit — Open it. Spin it. Play it.">
+  <meta property="og:description" content="A free, open source 3D model viewer. Try it right in your browser.">
+  <meta property="og:image" content="https://orbit.cobanov.dev/img/og.png">
+  <meta property="og:url" content="https://orbit.cobanov.dev/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/demo/kit/orbit.css">
+  <link rel="stylesheet" href="/site.css">
+  <script type="module" src="/demo/orbit.js"></script>
 </head>
-<body>
+<body class="home">
   <div class="wrap">
     <header>
-      <a class="brand" href="/"><img src="img/favicon-64.png" alt="">orbit</a>
-      <nav><a href="app/">Try it</a><a href="https://github.com/cobanov/orbit">GitHub</a><a href="support">Support</a><a href="privacy">Privacy</a></nav>
+      <a class="brand" href="/"><img src="/img/orbit.svg" alt="">orbit</a>
+      <nav aria-label="Main">
+        <a href="#formats">Formats</a>
+        <a href="/support" class="wide">Support</a>
+        <a href="https://github.com/cobanov/orbit" class="wide">GitHub</a>
+        <a class="app" href="/app/">Open app</a>
+      </nav>
     </header>
     <main>
       <section class="hero">
-        <div>
-          <img class="icon" src="img/icon-256.png" alt="orbit icon">
-          <h1>3D models, clean and simple.</h1>
-          <p class="sub">orbit opens .glb, .gltf, .obj and .stl files on iPhone, iPad, Mac and Windows. Turn them in soft
-            studio light, look at them from every side and play their animations. Free and open source.</p>
-          <div class="badges">
-            <a class="badge" href="https://github.com/cobanov/orbit/releases/latest/download/orbit-windows-setup.exe">Download for Windows</a>
-            <a class="badge alt" href="app/">Open in your browser</a>
-            <span class="badge alt quiet">App Store · Soon</span>
+        <div class="intro">
+          <h1>Open it.<br>Spin it.<br><span>Play it.</span></h1>
+          <p>A free, open source 3D viewer. Turn a model in studio light, play its animations and see how it’s built.</p>
+          <div class="actions">
+            <a class="btn primary" href="/app/">Open in browser</a>
+            <a class="btn" href="https://github.com/cobanov/orbit/releases/latest/download/orbit-windows-setup.exe">Get for Windows</a>
           </div>
-          <p class="small">Windows 10 and 11, 64-bit. iPhone, iPad and Mac on the App Store soon.</p>
+          <div class="platforms">
+            <a href="/app/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21Zm7.9 9.5h-3.5a16 16 0 0 0-1.6-6.7 8.5 8.5 0 0 1 5.1 6.7ZM12 3.6c1 1.2 2.2 3.7 2.4 7.4H9.6c.2-3.7 1.4-6.2 2.4-7.4ZM9.2 4.3A16 16 0 0 0 7.6 11H4.1a8.5 8.5 0 0 1 5.1-6.7ZM4.1 13h3.5a16 16 0 0 0 1.6 6.7A8.5 8.5 0 0 1 4.1 13Zm7.9 7.4c-1-1.2-2.2-3.7-2.4-7.4h4.8c-.2 3.7-1.4 6.2-2.4 7.4Zm2.8-.7a16 16 0 0 0 1.6-6.7h3.5a8.5 8.5 0 0 1-5.1 6.7Z"/></svg> Web</a>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg> iPhone, iPad &amp; Mac <small>Soon</small></span>
+          </div>
         </div>
-        <img class="phone" src="img/robot.jpg" alt="A small orange robot waving in orbit on an iPhone">
+        <figure>
+          <div id="demo"><img src="/img/robot-poster.png" alt="Robot in the orbit viewer"></div>
+          <figcaption id="hint">Robot.glb, the animated sample included with orbit.</figcaption>
+        </figure>
       </section>
-      <img class="desktop" src="img/windows.png" alt="orbit on Windows showing an STL vase in studio light">
-      <ul class="cards">
-        <li><b>Open from anywhere</b>Files, Mail, AirDrop or any app's share button; on a computer, double-click or drop it on the window.</li>
-        <li><b>Turn it in your hand</b>Drag to orbit, pinch or scroll to zoom, pan, reset in a tap.</li>
-        <li><b>Play its animations</b>Pick a clip, scrub, slow it down, loop it. Rigged models move as they should.</li>
-        <li><b>See how it's made</b>Triangles, materials, bones and clips, and a wireframe view.</li>
-        <li><b>Private</b>No account, no ads, no tracking. Your files stay on your device.</li>
-        <li><b>Free and open source</b>MIT licensed. Read the code, build it yourself or help on <a href="https://github.com/cobanov/orbit">GitHub</a>.</li>
-      </ul>
+
+      <section class="features" aria-label="Features">
+        <div><h2>Open from anywhere</h2><p>Drop a model into the browser or open it from your desktop. On iPhone and iPad, share it from Files or AirDrop.</p></div>
+        <div><h2>Play one clip or a sequence</h2><p>Go from idle to walk, slow down a step or scrub to a single frame. Loop the clips you want to study.</p></div>
+        <div><h2>Look inside the mesh</h2><p>Switch to wireframe, reveal the skeleton or check the triangle count, materials and textures.</p></div>
+        <div><h2>Take a snapshot</h2><p>Choose a light or dark background. Line up the camera and save a still to share with your team.</p></div>
+        <div><h2>Keep your files private</h2><p>Models open on your device. No upload, account or tracking. Clear recent files whenever you like.</p></div>
+        <div><h2>Free and open source</h2><p>Every feature is free. Read the code, report a bug or build your own version under the <a href="https://github.com/cobanov/orbit/blob/main/LICENSE">MIT license</a>.</p></div>
+      </section>
+
+      <section id="formats">
+        <h2>Which file should I open?</h2>
+        <p>For a textured, animated model, choose GLB. It keeps the mesh, materials and clips together in one file.</p>
+        <dl>
+          <div><dt>GLB</dt><dd>Open a binary glTF 2.0 model with embedded textures and animation.</dd></div>
+          <div><dt>glTF</dt><dd>Self-contained files work everywhere. On Windows and the web, you can also open the .gltf with its .bin and textures.</dd></div>
+          <div><dt>OBJ</dt><dd>Preview triangles and convex polygons in a clay finish. External .mtl files and textures are ignored.</dd></div>
+          <div><dt>STL</dt><dd>View binary or text files. Orbit interprets dimensions in millimeters with Z pointing up.</dd></div>
+        </dl>
+        <p class="note">Draco, meshopt and KTX2 are supported on Windows and the web. <a href="/support">More about file support</a></p>
+      </section>
+
+      <section class="try">
+        <h2>Take it for a spin.</h2>
+        <p>Open your own file or start with the sample robot.</p>
+        <a class="btn primary" href="/app/">Launch orbit</a>
+      </section>
     </main>
-    <footer>orbit is made by Mert Çobanoğlu and is open source. <a href="https://github.com/cobanov/orbit">GitHub</a> · <a href="support">Support</a> · <a href="privacy">Privacy</a></footer>
+    <footer>
+      <div><a class="brand" href="/"><img src="/img/orbit.svg" alt="">orbit</a><p>Open it. Spin it. Play it.</p></div>
+      <div><b>Product</b><a href="#formats">Formats</a><a href="/support">Support</a><a href="/privacy">Privacy</a></div>
+      <div><b>Developers</b><a href="https://github.com/cobanov/orbit">GitHub</a><a href="https://github.com/cobanov/orbit/issues">Report an issue</a><a href="https://github.com/cobanov/orbit/releases">Releases</a></div>
+      <div><b>Get orbit</b><a href="/app/">Web app</a><a href="https://github.com/cobanov/orbit/releases/latest/download/orbit-windows-setup.exe">Windows EXE</a><a href="https://github.com/cobanov/orbit/releases/latest/download/orbit-windows.msi">Windows MSI</a></div>
+      <p>Made by Mert Cobanov · Also <a href="https://checkmark.cobanov.dev/">checkmark</a> and <a href="https://bucketmark.app/">bucketmark</a></p>
+    </footer>
   </div>
 </body>
 </html>
