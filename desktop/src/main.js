@@ -90,6 +90,21 @@ applyTheme();
 
 // MARK: Screens
 
+const creator = { name: "Mert Cobanov", url: "https://cobanov.dev/" };
+function creatorLink(about = false) {
+  const label = about
+    ? `Made by <strong>${creator.name} <span aria-hidden="true">↗</span></strong>`
+    : `by ${creator.name}`;
+  return `<a class="creator" href="${creator.url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+}
+
+// Native shells open the portfolio in the user's browser, outside the viewer.
+document.addEventListener("click", (event) => {
+  if (!(isTauri || window.OrbitAndroid) || !event.target.closest("a.creator")) return;
+  event.preventDefault();
+  openLink(creator.url);
+});
+
 const app = $("#app");
 app.innerHTML = `
   <div class="home">
@@ -97,6 +112,7 @@ app.innerHTML = `
       <header>
         <img src="mark.svg" alt="" />
         <h1>Orbit</h1>
+        ${creatorLink()}
         <button class="round" data-act="settings" title="Settings (${mod},)" aria-label="Settings">${icon("gear")}</button>
       </header>
       <button class="open" data-act="pick">
@@ -561,7 +577,7 @@ function closeInfo() {
 
 function openSettings() {
   if ($(".scrim")) return;
-  const version = "1.1.2";
+  const version = "1.1.3";
   const scrim = h(`
     <div class="scrim">
       <div class="dialog" role="dialog" aria-label="Settings">
@@ -573,12 +589,13 @@ function openSettings() {
           <div class="section"><div class="rows">
             <button data-act="clear" class="danger">Clear Recent Models</button>
           </div></div>
-          <div class="section"><div class="rows">
+          <div class="section"><h4>About</h4><div class="rows">
+            ${creatorLink(true)}
             <button data-act="privacy">Privacy Policy</button>
             <button data-act="license">License and credits</button>
             <button data-act="support">Support</button>
           </div></div>
-          <p class="note">orbit ${version}. No account, ads or tracking. Models stay on this device.
+          <p class="note">Orbit ${version}. No account, ads or tracking. Models stay on this device.
           Free for noncommercial use. PolyForm Noncommercial 1.0.0 · Open CASCADE (LGPL 2.1).</p>
         </div>
       </div>

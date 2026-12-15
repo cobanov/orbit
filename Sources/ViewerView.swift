@@ -460,6 +460,7 @@ struct SettingsView: View {
                     Text("Files you open are kept in orbit so they open again in a tap. They never leave this device.")
                 }
                 Section("About") {
+                    CreatorLink(placement: .about)
                     LabeledContent("Version", value: version)
                     Link("Privacy Policy", destination: URL(string: "https://orbit.cobanov.dev/privacy")!)
                     Link("Support", destination: URL(string: "https://orbit.cobanov.dev/support")!)
