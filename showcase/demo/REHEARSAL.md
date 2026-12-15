@@ -1,21 +1,9 @@
-# Orbit camera demo
+# Orbit turbine
 
-The Stageshow device-pair composition frames the real Three.js viewer on the left.
-The phone uses a still of the same file at a second angle in the dark web viewer.
-The compact layout keeps the camera and controls and removes the phone.
+The original Stageshow device-pair demo provided the Act timing and responsive scaffold. The new composition devotes the whole stage to a Three.js viewport. The browser frame and phone have been removed. The scene loads the same Turbine.glb that visitors can open in the web viewer.
 
-The Act script plays Focus, pauses, shows the mesh and returns to the shaded camera.
-The tour runs once. A pointer press or keyboard interaction hands control to the visitor.
-With reduced motion the scene starts paused. The local poster covers loading and missing WebGL.
+The first frame shows the shaded assembly. Play spins the rotor within a fixed housing, followed by a short wireframe inspection and a return to material shading. A pointer or keyboard action gives the visitor control. The compact view moves the axis indicator above the mode selector. The static poster remains when WebGL is unavailable.
 
-## Rehearsal
+The Stageshow film rehearsal passed at 390 and 1360 px. We adjusted edge insets, the axis drawing bounds and the transition between play and pause. The software WebGL capture skipped frames. The contact sheets show the distinct states, but do not establish hardware frame rate or continuous motion quality.
 
-The 1360 and 390 px film gates passed. The software renderer dropped samples during
-screen capture, so the contact sheets were checked visually as well. This did not
-measure frame rate on physical devices. We adjusted the button strip insets, kept the
-play and pause icons mounted and moved the camera body slightly during focus to
-keep the front of the extended lens inside the crop.
-
-Serve the site as described in the README. Run `node showcase/check.mjs` from the
-repository root to check responsive fit, language switching and interactive controls.
-Set CHROME_PATH to an installed Chromium executable if Chrome is unavailable.
+Serve the built page from the repository root as described in the README. Run `node showcase/check.mjs` with the local site on port 5199, or set ORBIT_URL to the public origin. This covers 16 widths, keyboard orbit, shading changes, playback, the standalone turbine link, Turkish and English UI, and the no-WebGL fallback.

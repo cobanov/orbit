@@ -15,7 +15,7 @@ struct HomeView: View {
                         HStack(spacing: 14) {
                             Image(systemName: "cube.transparent")
                                 .font(.system(size: 24, weight: .medium))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(.black)
                                 .frame(width: 52, height: 52)
                                 .background(Backdrop.tile, in: .rect(cornerRadius: 14))
                             VStack(alignment: .leading, spacing: 2) {
@@ -65,7 +65,7 @@ struct HomeView: View {
                     Text("Select one model and its textures together, or open a ZIP.")
                 }
             }
-            .navigationTitle("orbit")
+            .navigationTitle("Orbit")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "gearshape") { router.showSettings = true }

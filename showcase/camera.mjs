@@ -16,8 +16,8 @@ async function camera() {
   root.add(lens)
   const mat = (color,metalness=0,roughness=.45,map=null) => new T.MeshStandardMaterial({color,metalness,roughness,map})
   const ink = mat(0x15171c,.32), rubber=mat(0x131418), black=mat(0x06070c), metal=mat(0x99999b,.87,.29)
-  const orange=mat(0xf05312,.13,.35), ivory=mat(0xfbf4e5,.28,.33), steel=mat(0x44474a,.8,.28)
-  const pearl=mat(0xebe6dd,.75,.32), red=mat(0xfa3008), teal=mat(0x0d3140,.4,.13)
+  const graphite=mat(0x34393e,.26,.43), ivory=mat(0xfbf4e5,.28,.33), steel=mat(0x44474a,.8,.28)
+  const pearl=mat(0xebe6dd,.75,.32), red=mat(0xaffb32), teal=mat(0x0d3140,.4,.13)
   function paint(w,h,draw) {
     const c=document.createElement('canvas')
     c.width=w; c.height=h
@@ -45,7 +45,7 @@ async function camera() {
   const ring=(x,y,z,r,t,m)=>part(new T.TorusGeometry(r,t,8,80),m,x,y,z)
   // Enamel shell, brushed aluminium caps, rubber grip and the film door.
   box(0,0,0,3.64,2.06,1.09,.17,ink)
-  box(0,-.14,0,3.69,1.53,1.12,.16,orange)
+  box(0,-.14,0,3.69,1.53,1.12,.16,graphite)
   box(0,-.951,0,3.65,.182,1.11,.075,pearl)
   box(0,.819,0,3.68,.449,1.125,.102,ivory)
   box(0,-.137,-.559,3.39,1.24,.055,.026,ink)
@@ -87,7 +87,7 @@ async function camera() {
     }
   }
   const x=.095,y=-.133
-  for (const [z,r,d,m] of [[.59,.914,.074,ink],[.647,.897,.072,pearl],[.71,.826,.113,steel],[.855,.785,.22,rubber],[.963,.78,.035,orange],[1.04,.751,.16,ink],[1.16,.714,.17,steel],[1.35,.67,.32,ink]])disc(x,y,z,r,d,m)
+  for (const [z,r,d,m] of [[.59,.914,.074,ink],[.647,.897,.072,pearl],[.71,.826,.113,steel],[.855,.785,.22,rubber],[.963,.78,.035,red],[1.04,.751,.16,ink],[1.16,.714,.17,steel],[1.35,.67,.32,ink]])disc(x,y,z,r,d,m)
   group=lens
   disc(x,y,1.243,.808,.351,ink)
   for (let i=0;i<112;i++){
@@ -108,7 +108,7 @@ async function camera() {
     }
     for(const i of [-1,1]){
       c.beginPath();c.arc(i*443,0,13,0,Math.PI*2)
-      c.fillStyle='#ff5e16';c.fill()
+      c.fillStyle='#c0f769';c.fill()
     }
     const grad=c.createRadialGradient(20,-43,12,0,0,367)
     for (const [p,col] of [[0,'#030812'],[.45,'#090e17'],[.54,'#182440'],[.57,'#111624'],[.75,'#224b57'],[.79,'#102232'],[.91,'#090e16'],[1,'#23252a']])grad.addColorStop(p,col)

@@ -4,7 +4,7 @@ Orbit is a local 3D viewer for the web, Android, iPhone, iPad, Mac and Windows.
 Starting with 1.1.0, Orbit is free for noncommercial use. Its source is available under
 [PolyForm Noncommercial 1.0.0](LICENSE). The previous MIT releases retain their terms.
 
-![The orbit camera example](www/img/og.png)
+![Orbit turbine in the interactive viewer](www/img/og.png)
 
 ## File support in 1.1.0
 
@@ -34,7 +34,7 @@ Website: [orbit.cobanov.dev](https://orbit.cobanov.dev) · Try it in the browser
 | `App/`, `Sources/`, `Tests/` | The iPhone, iPad and Mac app: SwiftUI, SceneKit and [GLTFKit2](https://github.com/warrenm/GLTFKit2). Project file from `project.yml` ([XcodeGen](https://github.com/yonaskolb/XcodeGen)). iOS 26+. |
 | `desktop/` | The Windows app and the web version: [three.js](https://threejs.org) in a [Tauri](https://tauri.app) window. |
 | `android/` | Android 10+ app using the bundled WebGL 2 viewer and Android document picker. |
-| `showcase/` | Interactive home page preview with the orbit viewer and MIT-licensed Stageshow components. |
+| `showcase/` | Interactive turbine preview with Three.js and MIT-licensed Stageshow components. |
 | `www/` | The website, a Cloudflare Worker serving static files. |
 | `tools/` | App Store scripts: listing, screenshots, TestFlight uploads. |
 
@@ -77,11 +77,11 @@ mkdir -p www/app && cp -R desktop/dist/. www/app/
 python3 -m http.server 5199 --directory www
 ```
 
-Cloudflare resolves the extensionless support and privacy links in production.
+Cloudflare resolves the extensionless support and privacy links in production. Run `node showcase/check.mjs` to check the demo against the local server. See the [Orbit identity guide](brand/README.md) for logo assets, colors and type.
 
 ## License
 
-See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt). The camera is original. Regenerate it with Chrome and `node showcase/camera.mjs` after installing the desktop and showcase dependencies.
+See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt). The original turbine and camera can be regenerated with Chrome using `node showcase/rotor.mjs` and `node showcase/camera.mjs` after installing the desktop and showcase dependencies.
 Three.js, fflate and GLTFKit2 use MIT. Tauri offers MIT or Apache 2.0.
 [occt-import-js](https://github.com/kovacsv/occt-import-js) 0.0.23 and Open Cascade are distributed separately in
 `dist/cad/` with the bundled LGPL notices. The CAD reader can be rebuilt from its upstream sources and replaced by

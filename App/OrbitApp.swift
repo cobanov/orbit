@@ -5,7 +5,7 @@ struct OrbitApp: App {
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var library = Library()
     @State private var router = Router()
-    @AppStorage("darkTheme") private var darkTheme = false
+    @AppStorage("darkTheme") private var darkTheme = true
 
     var body: some Scene {
         WindowGroup {

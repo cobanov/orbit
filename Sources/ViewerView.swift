@@ -115,7 +115,7 @@ struct SceneCanvas: UIViewRepresentable {
 struct Backdrop: View {
     let dark: Bool
 
-    static let tile = Color(red: 0.761, green: 0.255, blue: 0.047)
+    static let tile = Color(red: 0.753, green: 0.969, blue: 0.412)
 
     static func colors(dark: Bool) -> [UIColor] {
         dark ? [UIColor(white: 0.17, alpha: 1), UIColor(white: 0.05, alpha: 1)]
@@ -412,7 +412,7 @@ struct InfoSheet: View {
 }
 
 struct SettingsView: View {
-    @AppStorage("darkTheme") private var darkTheme = false
+    @AppStorage("darkTheme") private var darkTheme = true
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var confirmClear = false
