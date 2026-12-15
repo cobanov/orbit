@@ -1,3 +1,4 @@
+import { t, preference, locale } from "./i18n.js";
 import "./style.css";
 import { Viewer } from "./viewer.js";
 import { ACCEPT, LoadError, mainFile } from "./loaders.js";
@@ -40,11 +41,11 @@ const format = {
     const d = new Date(ms), now = new Date();
     const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
     const days = Math.round((start(now) - start(d)) / 86400000);
-    if (days === 0) return "Today";
-    if (days === 1) return "Yesterday";
-    if (days < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
-    if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    if (days === 0) return t("Today");
+    if (days === 1) return t("Yesterday");
+    if (days < 7) return d.toLocaleDateString(locale, { weekday: "long" });
+    if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" });
+    return d.toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
   },
   dimensions(size) {
     const largest = Math.max(size.x, size.y, size.z);
@@ -56,7 +57,7 @@ const format = {
 };
 
 function toast(message) {
-  const el = h(`<div class="toast glass">${esc(message)}</div>`);
+  const el = h(`<div class="toast glass">${esc(t(message))}</div>`);
   document.body.append(el);
   setTimeout(() => el.remove(), 4500);
 }
@@ -64,7 +65,7 @@ function toast(message) {
 // MARK: Theme
 
 const root = document.documentElement;
-let dark = localStorage.getItem("darkTheme") === "1";
+let dark = window.orbitDark ?? localStorage.getItem("darkTheme") === "1";
 function applyTheme() {
   root.classList.toggle("dark", dark);
   if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().setTheme(dark ? "dark" : "light")).catch(() => {});
@@ -84,32 +85,32 @@ app.innerHTML = `
       <header>
         <img src="icon.png" alt="" />
         <h1>orbit</h1>
-        <button class="round" data-act="settings" title="Settings (${mod},)" aria-label="Settings">${icon("gear")}</button>
+        <button class="round" data-act="settings" title="${t("Settings")} (${mod},)" aria-label="${t("Settings")}">${icon("gear")}</button>
       </header>
       <button class="open" data-act="pick">
         <div class="plus">${icon("plus")}</div>
-        <div><b>Open Model</b><span>.glb, .gltf, .obj or .stl file, or drop one anywhere on this window</span></div>
+        <div><b>${t("Open Model")}</b><span>GLB, glTF, OBJ + MTL, STL, USDZ, 3MF, PLY, FBX, STEP, IGES / ZIP</span></div>
         <kbd>${mod}O</kbd>
       </button>
-      <h2>Recent</h2>
+      <h2>${t("Recent")}</h2>
       <div class="grid"></div>
     </div>
   </div>
   <div class="viewer hidden">
-    <canvas tabindex="0" aria-label="3D view: drag to turn, scroll to zoom, right-drag or Shift-drag to pan"></canvas>
+    <canvas tabindex="0" aria-label="${t("3D view: drag to turn, scroll to zoom, right-drag or Shift-drag to pan")}"></canvas>
     <div class="status"></div>
     <div class="topbar">
-      <button class="back glass" data-act="home" title="Back (Esc)" aria-label="Back">${icon("back")}</button>
+      <button class="back glass" data-act="home" title="${t("Back")} (Esc)" aria-label="${t("Back")}">${icon("back")}</button>
       <div class="title"></div>
       <div class="group glass hidden">
-        <button data-act="info" title="Info (I)" aria-label="Info">${icon("info")}</button>
-        <button data-act="more" aria-label="More">${icon("more")}</button>
+        <button data-act="info" title="${t("Info")} (I)" aria-label="${t("Info")}">${icon("info")}</button>
+        <button data-act="more" aria-label="${t("More")}">${icon("more")}</button>
       </div>
     </div>
     <div class="animbar glass hidden"></div>
-    <aside class="sheet glass" aria-label="Info"></aside>
+    <aside class="sheet glass" aria-label="${t("Info")}"></aside>
   </div>
-  <div class="drop-veil"><div>Drop to open in orbit</div></div>
+  <div class="drop-veil"><div>${t("Drop to open in orbit")}</div></div>
   <input type="file" class="hidden" multiple accept="${ACCEPT}" />
 `;
 const home = $(".home"), viewerEl = $(".viewer"), canvas = $("canvas", viewerEl), status = $(".status"), sheet = $(".sheet");
@@ -121,20 +122,20 @@ let loadToken = 0;
 
 // MARK: Home
 
-const sample = { id: "sample", name: "Robot", sample: true };
+const sample = { id: "sample", name: "Camera", sample: true };
 
 async function renderHome() {
   const grid = $(".grid", home);
   let items = [];
   try { items = await library.list(); } catch { /* storage off: the sample still opens */ }
   grid.replaceChildren(...[...items, sample].map((item) => {
-    const meta = item.sample ? "Sample" : `${format.bytes(item.size)} · ${format.day(item.openedAt)}`;
-    const thumb = item.sample ? "robot-thumb.jpg" : item.thumbnail;
+    const meta = item.sample ? t("Sample") : `${format.bytes(item.size)} · ${format.day(item.openedAt)}`;
+    const thumb = item.sample ? "camera-thumb.png" : item.thumbnail;
     const card = h(`
       <button class="card" title="${esc(item.fileName || item.name)}">
         <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" draggable="false" />` : icon("cube")}</div>
         <div class="meta"><b>${esc(item.name)}</b><small>${esc(meta)}</small></div>
-        ${item.sample ? "" : `<span class="remove" role="button" tabindex="0" aria-label="Remove from Recent" title="Remove from Recent">${icon("close")}</span>`}
+        ${item.sample ? "" : `<span class="remove" role="button" tabindex="0" aria-label="${t("Remove from Recent")}" title="${t("Remove from Recent")}">${icon("close")}</span>`}
       </button>`);
     card.addEventListener("click", (e) => {
       if (e.target.closest(".remove")) { e.stopPropagation(); library.remove(item.id).then(renderHome); return; }
@@ -146,11 +147,11 @@ async function renderHome() {
 
 async function openItem(item) {
   if (item.sample) {
-    const blob = await (await fetch("Robot.glb")).blob();
-    return show([{ name: "Robot.glb", blob }], { id: "sample", name: "Robot" });
+    const blob = await (await fetch("Camera.glb")).blob();
+    return show([{ name: "Camera.glb", blob }], { id: "sample", name: "Camera" });
   }
   const files = await library.files(item.id);
-  if (!files) { toast("This model was too big to keep. Open the file again."); return pick(); }
+  if (!files) { toast(t("This model was too big to keep. Open the file again.")); return pick(); }
   library.touch(item.id);
   show(files, { id: item.id, name: item.name });
 }
@@ -161,7 +162,7 @@ input.addEventListener("change", () => openFiles([...input.files].map((f) => ({ 
 /** Files chosen, dropped or handed over by Explorer: kept in Recent, then shown. */
 async function openFiles(files) {
   const main = mainFile(files);
-  if (!main) { toast("orbit opens .glb, .gltf, .obj and .stl files."); return; }
+  if (!main) { toast(t("Choose a supported model file or ZIP.")); return; }
   const name = main.name.split(/[\\/]/).pop().replace(/\.[^.]+$/, "") || main.name;
   let item = null;
   try { item = await library.add(name, main, files); } catch { /* storage full or off: still show it */ }
@@ -189,15 +190,15 @@ async function show(files, info) {
   animbar.classList.add("hidden");
   closeInfo();
   canvas.classList.remove("shown");
-  status.innerHTML = `<div class="box"><div class="spinner"></div><p>Loading</p></div>`;
+  status.innerHTML = `<div class="box"><div class="spinner"></div><p>${t("Loading")}</p></div>`;
   const token = ++loadToken;
   try {
-    await viewer.load(files, (f) => { if (token === loadToken) $("p", status).textContent = `Loading ${Math.round(f * 100)}%`; });
+    await viewer.load(files, (f) => { if (token === loadToken) $("p", status).textContent = `${t("Loading")} ${Math.round(f * 100)}%`; });
   } catch (error) {
     if (token !== loadToken) return;
     viewer.clear();
     const message = error instanceof LoadError ? error.message : error?.message || "The file could not be read.";
-    status.innerHTML = `<div class="box"><h3>Couldn't Open the Model</h3><p>${esc(message)}</p></div>`;
+    status.innerHTML = `<div class="box"><h3>${t("Couldn't Open the Model")}</h3><p>${esc(t(message))}</p></div>`;
     return;
   }
   if (token !== loadToken) return;
@@ -215,6 +216,7 @@ async function show(files, info) {
 }
 
 function goHome() {
+  if (window.orbitFiles) return window.webkit.messageHandlers.closeViewer.postMessage(null);
   if (viewerEl.classList.contains("hidden")) return;
   loadToken++;
   closeMenus();
@@ -242,17 +244,17 @@ function buildAnimbar() {
   if (!clips.length) { animbar.classList.add("hidden"); return; }
   animbar.innerHTML = `
     <div class="row">
-      <button class="play" aria-label="Pause" title="Play/Pause (Space)">${icon("pause", true)}</button>
-      <div class="timeline" role="slider" aria-label="Time" tabindex="0"><div class="track"></div><div class="head"></div></div>
+      <button class="play" aria-label="${t("Pause")}" title="${t("Play/Pause (Space)")}">${icon("pause", true)}</button>
+      <div class="timeline" role="slider" aria-label="${t("Time")}" tabindex="0"><div class="track"></div><div class="head"></div></div>
     </div>
     <div class="row lower">
       ${clips.length > 1
-        ? `<button class="clipname" aria-label="Animations"><span></span><span class="place"></span>${icon("chevron")}</button>`
+        ? `<button class="clipname" aria-label="${t("Animations")}"><span></span><span class="place"></span>${icon("chevron")}</button>`
         : `<div class="clipname"><span></span></div>`}
       <span class="time"></span>
       <span class="spacer"></span>
-      <button class="speed" aria-label="Speed" title="Speed"></button>
-      <button class="loop" aria-label="Loop" title="Loop"></button>
+      <button class="speed" aria-label="${t("Speed")}" title="${t("Speed")}"></button>
+      <button class="loop" aria-label="${t("Loop")}" title="${t("Loop")}"></button>
     </div>`;
   animbar.classList.remove("hidden");
   $(".play", animbar).onclick = () => viewer.togglePlay();
@@ -310,7 +312,7 @@ function updatePlaying() {
   const play = $(".play", animbar);
   if (!play) return;
   play.innerHTML = icon(viewer.playing ? "pause" : "play", true);
-  play.setAttribute("aria-label", viewer.playing ? "Pause" : "Play");
+  play.setAttribute("aria-label", t(viewer.playing ? "Pause" : "Play"));
 }
 
 function updateLoop() {
@@ -406,21 +408,21 @@ document.addEventListener("pointerdown", (e) => {
 
 function moreMenu(anchor) {
   menu(anchor, () => [
-    { label: "Reset View", kbd: "R", run: () => viewer.resetView() },
-    { label: "Auto-Rotate", checked: viewer.autoRotate, kbd: "A", run: () => (viewer.autoRotate = !viewer.autoRotate) },
-    { label: "Wireframe", checked: viewer.wireframe, kbd: "W", run: () => (viewer.wireframe = !viewer.wireframe) },
-    ...(viewer.isSkinned ? [{ label: "Show Skeleton", checked: viewer.skeleton, kbd: "K", run: () => (viewer.skeleton = !viewer.skeleton) }] : []),
+    { label: t("Reset View"), kbd: "R", run: () => viewer.resetView() },
+    { label: t("Auto-Rotate"), checked: viewer.autoRotate, kbd: "A", run: () => (viewer.autoRotate = !viewer.autoRotate) },
+    { label: t("Wireframe"), checked: viewer.wireframe, kbd: "W", run: () => (viewer.wireframe = !viewer.wireframe) },
+    ...(viewer.isSkinned ? [{ label: t("Show Skeleton"), checked: viewer.skeleton, kbd: "K", run: () => (viewer.skeleton = !viewer.skeleton) }] : []),
     "-",
-    { label: "Save Snapshot…", kbd: `${mod}S`, run: snapshot },
+    { label: t("Save Snapshot…"), kbd: `${mod}S`, run: snapshot },
   ]);
 }
 
 function clipMenu(anchor) {
   menu(anchor, () => [
-    { label: "Select All", disabled: viewer.queue.length === viewer.clips.length, keep: true, run: () => viewer.selectAll() },
-    { label: "Clear All", disabled: viewer.queue.length === 1, keep: true, run: () => viewer.clearAll() },
+    { label: t("Select All"), disabled: viewer.queue.length === viewer.clips.length, keep: true, run: () => viewer.selectAll() },
+    { label: t("Clear All"), disabled: viewer.queue.length === 1, keep: true, run: () => viewer.clearAll() },
     "-",
-    { label: "Play in turn", header: true },
+    { label: t("Play in turn"), header: true },
     ...viewer.clips.map((c) => ({
       label: c.name, small: `${format.seconds(c.duration)} s`, checked: viewer.queue.includes(c.id), keep: true,
       run: () => viewer.toggleClip(c.id),
@@ -455,23 +457,23 @@ function openInfo() {
   const s = viewer.stats;
   const { min, max } = viewer.extent;
   const size = { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z };
-  const n = (v) => v.toLocaleString("en-US");
+  const n = (v) => v.toLocaleString(locale);
   sheet.innerHTML = `
-    <header><h3>Info</h3><button data-act="close-info">Done</button></header>
+    <header><h3>${t("Info")}</h3><button data-act="close-info">${t("Done")}</button></header>
     <div class="body">
-      <div class="section"><h4>File</h4>${rows([
-        ["Name", s.fileName], ["Size", format.bytes(s.fileSize)], ["Format", s.format],
-        s.version && ["glTF Version", s.version], s.generator && ["Made With", s.generator], s.copyright && ["Copyright", s.copyright],
+      <div class="section"><h4>${t("File")}</h4>${rows([
+        [t("Name"), s.fileName], [t("Size"), format.bytes(s.fileSize)], [t("Format"), s.format],
+        s.version && [t("glTF Version"), s.version], s.generator && [t("Made With"), s.generator], s.copyright && [t("Copyright"), s.copyright],
       ])}</div>
-      <div class="section"><h4>Geometry</h4>${rows([
-        ["Triangles", n(s.triangles)], ["Vertices", n(s.vertices)], ["Meshes", n(s.meshes)],
-        ["Materials", n(s.materials)], ["Textures", n(s.textures)], ["Dimensions", format.dimensions(size)],
+      <div class="section"><h4>${t("Geometry")}</h4>${rows([
+        [t("Triangles"), n(s.triangles)], [t("Vertices"), n(s.vertices)], [t("Meshes"), n(s.meshes)],
+        [t("Materials"), n(s.materials)], [t("Textures"), n(s.textures)], [t("Dimensions"), format.dimensions(size)],
       ])}</div>
-      ${viewer.clips.length || s.skins || s.morphTargets ? `<div class="section"><h4>Animation</h4>${rows([
+      ${viewer.clips.length || s.skins || s.morphTargets ? `<div class="section"><h4>${t("Animation")}</h4>${rows([
         ...viewer.clips.map((c) => [c.name, `${format.seconds(c.duration)} s`]),
-        s.skins && ["Skeletons", n(s.skins)], s.skins && ["Bones", n(s.joints)], s.morphTargets && ["Morph Targets", n(s.morphTargets)],
+        s.skins && [t("Skeletons"), n(s.skins)], s.skins && [t("Bones"), n(s.joints)], s.morphTargets && [t("Morph Targets"), n(s.morphTargets)],
       ])}</div>` : ""}
-      ${s.extensions.length ? `<div class="section"><h4>Extensions</h4>${rows(s.extensions.map((e) => [e, ""]))}</div>` : ""}
+      ${s.extensions.length ? `<div class="section"><h4>${t("Extensions")}</h4>${rows(s.extensions.map((e) => [e, ""]))}</div>` : ""}
     </div>`;
   sheet.classList.add("open");
   viewerEl.classList.add("info-open");
@@ -484,24 +486,25 @@ function closeInfo() {
 
 function openSettings() {
   if ($(".scrim")) return;
-  const version = "1.0.0";
+  const version = "1.1 preview";
   const scrim = h(`
     <div class="scrim">
-      <div class="dialog" role="dialog" aria-label="Settings">
-        <header><h3>Settings</h3><button data-act="done">Done</button></header>
+      <div class="dialog" role="dialog" aria-label="${t("Settings")}">
+        <header><h3>${t("Settings")}</h3><button data-act="done">${t("Done")}</button></header>
         <div class="body">
           <div class="section"><div class="rows">
-            <label>Dark Theme <input type="checkbox" class="switch" ${dark ? "checked" : ""} /></label>
+            <label>${t("Language")} <select class="language"><option value="auto">${t("System")}</option><option value="en">English</option><option value="tr">Türkçe</option></select></label>
+            <label>${t("Dark Theme")} <input type="checkbox" class="switch" ${dark ? "checked" : ""} /></label>
           </div></div>
           <div class="section"><div class="rows">
-            <button data-act="clear" class="danger">Clear Recent Models</button>
+            <button data-act="clear" class="danger">${t("Clear Recent Models")}</button>
           </div></div>
           <div class="section"><div class="rows">
-            <button data-act="privacy">Privacy Policy</button>
-            <button data-act="support">Support</button>
+            <button data-act="privacy">${t("Privacy Policy")}</button>
+            <button data-act="support">${t("Support")}</button>
           </div></div>
-          <p class="note">orbit ${version}. No account, no ads, no tracking: your models stay on this computer.
-          3D by three.js (MIT License).</p>
+          <p class="note">orbit ${version}. ${t("No account, ads or tracking. Models stay on this device.")}
+          three.js (MIT) · occt-import-js (LGPL 2.1).</p>
         </div>
       </div>
     </div>`);
@@ -512,7 +515,7 @@ function openSettings() {
     if (act === "done") close();
     if (act === "privacy") openLink("https://orbit.cobanov.dev/privacy");
     if (act === "support") openLink("https://orbit.cobanov.dev/support");
-    if (act === "clear" && confirm("Remove every model from Recent? The original files aren't touched.")) {
+    if (act === "clear" && confirm(t("Remove every model from Recent? The original files aren't touched."))) {
       await library.clear();
       renderHome();
       close();
@@ -523,6 +526,12 @@ function openSettings() {
     localStorage.setItem("darkTheme", dark ? "1" : "0");
     applyTheme();
   });
+  const language = $("select",scrim);
+  language.value = preference;
+  language.onchange = () => {
+    localStorage.setItem("language",language.value);
+    location.reload();
+  };
   document.body.append(scrim);
   $("[data-act=done]", scrim).focus();
 }
@@ -593,10 +602,6 @@ window.addEventListener("drop", async (e) => {
   let files = [];
   if (entries.length) {
     for (const entry of entries) files.push(...(await readEntry(entry)));
-    // Paths inside a dropped folder start with the folder's name; the .gltf's own URIs are relative to it.
-    const main = mainFile(files);
-    const top = main?.name.includes("/") ? main.name.slice(0, main.name.lastIndexOf("/") + 1) : "";
-    if (top) files = files.filter((f) => f.name.startsWith(top)).map((f) => ({ name: f.name.slice(top.length), blob: f.blob }));
   } else {
     files = [...(e.dataTransfer?.files || [])].map((f) => ({ name: f.name, blob: f }));
   }
@@ -605,10 +610,34 @@ window.addEventListener("drop", async (e) => {
 
 // MARK: Start
 
-renderHome();
+// Native hosts expose only the selected files through short-lived local URLs.
+window.orbitOpen = async entries => {
+  try {
+    const files = await Promise.all(entries.map(async ({name,path}) => {
+      const res = await fetch(path);
+      if (!res.ok) throw Error("The file could not be read.");
+      return {name,blob:await res.blob()};
+    }));
+    if (!window.orbitFiles) return await openFiles(files);
+    await show(files,{id:null,name:mainFile(files).name});
+  } catch {
+    toast(t("The file could not be read."));
+  }
+};
+window.orbitBack = () => {
+  if ($(".scrim")) { $(".scrim").remove(); return true; }
+  if (sheet.classList.contains("open")) { closeInfo(); return true; }
+  if (!current) return false;
+  goHome();
+  return true;
+};
+if (window.orbitFiles) {
+  home.classList.add("hidden");
+  window.orbitOpen(window.orbitFiles);
+} else renderHome();
 listenForOpenedFiles(openFiles).catch((error) => toast(error?.message || String(error)));
 if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().show()).catch(() => {});
 
-// Checks from the command line: `?open=sample` opens the robot right away.
+// Checks from the command line: `?open=sample` opens the camera right away.
 const params = new URLSearchParams(location.search);
 if (params.get("open") === "sample") openItem(sample);

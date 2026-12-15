@@ -1,17 +1,28 @@
 # orbit
 
-A clean, free 3D model viewer for iPhone, iPad, Mac and Windows. Open a `.glb`, `.gltf`, `.obj` or `.stl` file, turn it in
-soft studio light and play its animations. No account, no ads, no tracking: your files stay on your device.
+Orbit is a free local 3D viewer for the web, iPhone, iPad, Mac and Windows. This development branch
+adds an Android build and an expanded set of file readers. The published Windows 1.0.1 release
+and Apple build 10 support GLB, self-contained glTF, STL and OBJ geometry.
 
-<p align="center"><img src="www/img/robot.jpg" width="260" alt="orbit on iPhone"> &nbsp; <img src="www/img/windows.png" width="520" alt="orbit on Windows"></p>
+![The orbit camera example](www/img/og.png)
 
-- **Open from anywhere:** Files, AirDrop, any app's share button; on a computer, double-click, drag and drop or
-  File › Open.
-- **Turn it in your hand:** drag to orbit, pinch or scroll to zoom, pan, reset.
-- **Play its animations:** pick one clip or several to play in turn, scrub, change speed, loop.
-- **See how it's made:** triangles, materials, bones, clips and extensions, wireframe and skeleton views.
-- **Formats:** glTF 2.0 (`.glb`, and `.gltf` with embedded data; on Windows and the web also with its `.bin` and
-  textures beside it), Wavefront OBJ (triangle and convex polygon geometry only, no MTL or textures), STL (binary and text). The Windows and web viewer also reads Draco, meshopt and KTX2.
+## File support on this branch
+
+| File | Preview |
+| --- | --- |
+| GLB, glTF | Meshes, textures and clips. Select external buffers and images together, or open a ZIP. |
+| OBJ | Select the OBJ, MTL and texture files together. Standalone geometry opens with a neutral material. |
+| ZIP | First supported model, preserving relative paths. Up to 2,048 entries, 160 MiB per entry and 256 MiB total. Nested ZIPs are skipped. |
+| STL, 3MF | Print geometry. STL defaults to millimeters and Z up. 3MF uses its declared unit. Slicer presets are ignored. |
+| USDZ | 3D preview. Direct USDZ files also offer AR Quick Look on compatible physical iPhones and iPads. |
+| PLY | Meshes and point clouds, including vertex colors. |
+| FBX | Compatible geometry, materials and clips via Three.js. Default units are centimeters. |
+| STEP/STP, IGES/IGS | Triangulated CAD surfaces via local Open Cascade WebAssembly. No solid editing. |
+
+Use a ZIP for duplicate texture names in separate folders. The native Apple picker accepts a model plus its files.
+On Apple devices, simple assets use SceneKit and the extended readers use the bundled offline web renderer.
+The user interface is in English and Turkish. Apple follows the system language. The other builds offer a language selector in Settings.
+Models, including their references, are read locally.
 
 Website: [orbit.cobanov.dev](https://orbit.cobanov.dev) · Try it in the browser: [orbit.cobanov.dev/app](https://orbit.cobanov.dev/app/)
 · Windows: [latest release](https://github.com/cobanov/orbit/releases/latest)
@@ -22,11 +33,21 @@ Website: [orbit.cobanov.dev](https://orbit.cobanov.dev) · Try it in the browser
 | --- | --- |
 | `App/`, `Sources/`, `Tests/` | The iPhone, iPad and Mac app: SwiftUI, SceneKit and [GLTFKit2](https://github.com/warrenm/GLTFKit2). Project file from `project.yml` ([XcodeGen](https://github.com/yonaskolb/XcodeGen)). iOS 26+. |
 | `desktop/` | The Windows app and the web version: [three.js](https://threejs.org) in a [Tauri](https://tauri.app) window. |
+| `android/` | Android 10+ app using the bundled WebGL 2 viewer and Android document picker. |
 | `showcase/` | Interactive home page preview with the orbit viewer and MIT-licensed Stageshow components. |
 | `www/` | The website, a Cloudflare Worker serving static files. |
 | `tools/` | App Store scripts: listing, screenshots, TestFlight uploads. |
 
 ## Build
+
+Use Node.js 22.12+ and npm. The XcodeGen step builds the embedded viewer. Run it again after editing the web code.
+
+**Android** (JDK 21, Android SDK 36 and an up-to-date system WebView)
+
+```bash
+(cd desktop && npm ci && node --test loaders.test.js)
+(cd android && ./gradlew assembleDebug lintDebug)
+```
 
 **iPhone, iPad, Mac**
 
@@ -60,4 +81,9 @@ Cloudflare resolves the extensionless support and privacy links in production.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The sample robot is orbit's own. three.js, GLTFKit2 and Tauri are MIT licensed.
+MIT, see [LICENSE](LICENSE). The camera is original. Regenerate it with Chrome and `node showcase/camera.mjs` after installing the desktop and showcase dependencies.
+Three.js, fflate and GLTFKit2 use MIT. Tauri offers MIT or Apache 2.0.
+[occt-import-js](https://github.com/kovacsv/occt-import-js) 0.0.23 and Open Cascade are distributed separately in
+`dist/cad/` with the bundled LGPL notices. The CAD reader can be rebuilt from its upstream sources and replaced by
+substituting its JavaScript and WASM files in `desktop/public/cad` after the copy step and running `npx vite build` in `desktop/`.
+See [Open Cascade licensing](https://dev.opencascade.org/resources/licensing).

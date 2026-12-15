@@ -8,7 +8,10 @@ extension UTType {
     nonisolated static let obj = UTType(importedAs: "public.geometry-definition-format")
     nonisolated static let stl = UTType(importedAs: "public.standard-tesselated-geometry-format")
     /// Everything orbit opens.
-    nonisolated static let models: [UTType] = [.glb, .gltf, .obj, .stl]
+    nonisolated static let extensions = ["glb","gltf","obj","stl","3mf","ply","usdz","step","stp","iges","igs","fbx","zip"]
+    nonisolated static let extras = ["mtl","bin","png","jpg","jpeg","webp","ktx2","bmp"]
+    nonisolated static let models: [UTType] = [.glb, .gltf, .obj, .stl, .zip, .usdz] + extensions.compactMap { UTType(filenameExtension: $0) }
+    nonisolated static let selection = models + extras.compactMap { UTType(filenameExtension: $0) }
 }
 
 /// A file the viewer can show: a copy in the library, or the bundled sample.
@@ -17,10 +20,11 @@ struct ModelSource: Hashable, Identifiable {
     let url: URL
     let name: String
     let libraryID: UUID?
+    var companions: [String] = []
 
     static let sample = ModelSource(
-        url: Bundle.main.url(forResource: "Robot", withExtension: "glb") ?? URL(fileURLWithPath: "/"),
-        name: "Robot", libraryID: nil)
+        url: Bundle.main.url(forResource: "Camera", withExtension: "glb") ?? URL(fileURLWithPath: "/"),
+        name: "Camera", libraryID: nil)
 }
 
 struct ModelItem: Codable, Identifiable, Hashable {
@@ -29,16 +33,18 @@ struct ModelItem: Codable, Identifiable, Hashable {
     var fileName: String
     var size: Int64
     var openedAt: Date
+    var companions: [String]?
 }
 
 nonisolated enum ImportError: LocalizedError {
-    case separateFiles
+    case separateFiles, selection
 
     var errorDescription: String? {
         switch self {
         case .separateFiles:
-            "This .gltf keeps its data in separate files (a .bin and images), and orbit opens only files that hold "
-                + "everything. Open the .glb version instead."
+            String(localized: "Include the .bin and images with your glTF or open a ZIP.")
+        case .selection:
+            String(localized: "Select one model and its textures together, or open a ZIP.")
         }
     }
 }
@@ -70,7 +76,7 @@ nonisolated enum ImportError: LocalizedError {
     var recent: [ModelItem] { items.sorted { $0.openedAt > $1.openedAt } }
 
     func source(_ item: ModelItem) -> ModelSource {
-        ModelSource(url: fileURL(item), name: item.name, libraryID: item.id)
+        ModelSource(url: fileURL(item), name: item.name, libraryID: item.id, companions: item.companions ?? [])
     }
 
     private func folder(_ id: UUID) -> URL { root.appendingPathComponent(id.uuidString, isDirectory: true) }
@@ -87,9 +93,12 @@ nonisolated enum ImportError: LocalizedError {
     /// Copies a file the user picked or shared into the library and returns its entry. A file with the same name and
     /// size as one already there takes its place in the list: it may be a new export whose size didn't change, so the
     /// fresh copy replaces the old one rather than being thrown away.
-    func importFile(_ url: URL) async throws -> ModelItem {
-        let staged = try await Self.stage(url, root: root)
-        if let index = items.firstIndex(where: { $0.fileName == staged.fileName && $0.size == staged.size }) {
+    func importFile(_ url: URL, companions: [URL] = []) async throws -> ModelItem {
+        guard UTType.extensions.contains(url.pathExtension.lowercased()),
+              companions.count <= 255,
+              companions.allSatisfy({ UTType.extras.contains($0.pathExtension.lowercased()) }) else { throw ImportError.selection }
+        let staged = try await Self.stage(url, root: root, companions: companions)
+        if companions.isEmpty, let index = items.firstIndex(where: { ($0.companions ?? []).isEmpty && $0.fileName == staged.fileName && $0.size == staged.size }) {
             let fresh = folder(staged.id).appendingPathComponent(staged.fileName)
             defer { try? FileManager.default.removeItem(at: folder(staged.id)) }
             _ = try FileManager.default.replaceItemAt(fileURL(items[index]), withItemAt: fresh)
@@ -100,33 +109,38 @@ nonisolated enum ImportError: LocalizedError {
         }
         let name = (staged.fileName as NSString).deletingPathExtension
         let item = ModelItem(id: staged.id, name: name.isEmpty ? staged.fileName : name, fileName: staged.fileName,
-                             size: staged.size, openedAt: .now)
+                             size: staged.size, openedAt: .now, companions: companions.map(\.lastPathComponent))
         items.append(item)
         save()
         return item
     }
 
-    @concurrent private nonisolated static func stage(_ url: URL, root: URL) async throws -> Staged {
+    @concurrent private nonisolated static func stage(_ url: URL, root: URL, companions: [URL]) async throws -> Staged {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let id = UUID()
         let folder = root.appendingPathComponent(id.uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let destination = folder.appendingPathComponent(url.lastPathComponent)
-        var coordinationError: NSError?
-        var copyError: Error?
-        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { readable in
-            do {
-                try FileManager.default.copyItem(at: readable, to: destination)
-            } catch {
-                copyError = error
+        do {
+            for selected in [url] + companions {
+                let extraAccess = selected != url && selected.startAccessingSecurityScopedResource()
+                defer { if extraAccess { selected.stopAccessingSecurityScopedResource() } }
+                var coordinationError: NSError?
+                var copyError: Error?
+                NSFileCoordinator().coordinate(readingItemAt: selected, options: .withoutChanges, error: &coordinationError) { readable in
+                    do {
+                        guard try readable.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { throw ImportError.selection }
+                        try FileManager.default.copyItem(at: readable, to: folder.appendingPathComponent(selected.lastPathComponent))
+                    } catch { copyError = error }
+                }
+                if let failure = coordinationError ?? copyError { throw failure }
             }
-        }
-        if let failure = coordinationError ?? copyError {
+        } catch {
             try? FileManager.default.removeItem(at: folder)
-            throw failure
+            throw error
         }
-        if destination.pathExtension.lowercased() == "gltf", needsSeparateFiles(destination) {
+        if companions.isEmpty, destination.pathExtension.lowercased() == "gltf", needsSeparateFiles(destination) {
             try? FileManager.default.removeItem(at: folder)
             throw ImportError.separateFiles
         }
@@ -252,12 +266,20 @@ nonisolated enum ImportError: LocalizedError {
         return true
     }
 
-    func open(_ url: URL, into library: Library) {
+    func open(_ urls: [URL], into library: Library) {
+        guard let model = urls.first(where: { UTType.extensions.contains($0.pathExtension.lowercased()) }) else {
+            error = ImportError.selection.localizedDescription
+            return
+        }
+        open(model, into: library, companions: urls.filter { $0 != model })
+    }
+
+    func open(_ url: URL, into library: Library, companions: [URL] = []) {
         importing = true
         Task {
             defer { importing = false }
             do {
-                let item = try await library.importFile(url)
+                let item = try await library.importFile(url, companions: companions)
                 path = [library.source(item)]
             } catch {
                 self.error = error.localizedDescription

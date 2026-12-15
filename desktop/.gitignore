@@ -1,7 +1,8 @@
 node_modules/
 dist/
 public/decoders/
-public/Robot.glb
+public/Camera.glb
 public/icon.png
 src-tauri/target/
 src-tauri/gen/
+public/cad/

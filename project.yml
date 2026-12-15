@@ -1,5 +1,6 @@
 name: Orbit
 options:
+  preGenCommand: sh tools/build-web.sh
   bundleIdPrefix: dev.cobanov
   developmentLanguage: en
   deploymentTarget:
@@ -25,6 +26,9 @@ targets:
     sources:
       - App
       - Sources
+      - path: desktop/dist
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: GLTFKit2
     scheme:
@@ -42,6 +46,7 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         LSSupportsOpeningDocumentsInPlace: true
         # Snapshot's share sheet offers Save Image, which adds to Photos and needs this text (without it iOS ends the app).
+        NSCameraUsageDescription: View a model in your surroundings with augmented reality.
         NSPhotoLibraryAddUsageDescription: orbit saves the snapshots you take to your photo library.
         UISupportedInterfaceOrientations:
           [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown,
@@ -69,7 +74,41 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.geometry-definition-format]
+          - CFBundleTypeName: 3D model or archive
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.zip-archive, com.pixar.universal-scene-description-mobile, dev.cobanov.orbit.3mf, dev.cobanov.orbit.step, dev.cobanov.orbit.iges, dev.cobanov.orbit.fbx, dev.cobanov.orbit.ply]
         UTImportedTypeDeclarations:
+          - UTTypeIdentifier: dev.cobanov.orbit.3mf
+            UTTypeDescription: 3MF file
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [3mf]
+          - UTTypeIdentifier: dev.cobanov.orbit.step
+            UTTypeDescription: STEP file
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [step, stp]
+          - UTTypeIdentifier: dev.cobanov.orbit.iges
+            UTTypeDescription: IGES file
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [iges, igs]
+          - UTTypeIdentifier: dev.cobanov.orbit.fbx
+            UTTypeDescription: FBX file
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [fbx]
+          - UTTypeIdentifier: dev.cobanov.orbit.ply
+            UTTypeDescription: PLY file
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [ply]
+          - UTTypeIdentifier: dev.cobanov.orbit.mtl
+            UTTypeDescription: MTL file
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [mtl]
           - UTTypeIdentifier: org.khronos.glb
             UTTypeDescription: glTF Binary
             UTTypeConformsTo: [public.data, public.3d-content]

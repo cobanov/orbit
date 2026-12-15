@@ -1,16 +1,21 @@
-# Orbit preview
+# Orbit camera demo
 
-The Stageshow device-pair example provided the stage, window and overlapping phone.
-The window runs the same Three.js viewer as the app. The phone shows the native dark theme.
-At compact widths the phone steps out and the controls stay with the model.
+The Stageshow device-pair composition frames the real Three.js viewer on the left.
+The phone uses a still of the same file at a second angle in the dark web viewer.
+The compact layout keeps the camera and controls and removes the phone.
 
-The robot starts partway through its Wave clip. Its own animation loops until paused.
-Idle, Walk, wireframe, drag, keyboard rotation and reset are visitor actions.
-Reduced motion starts paused. A local still covers loading and devices without WebGL.
+The Act script plays Focus, pauses, shows the mesh and returns to the shaded camera.
+The tour runs once. A pointer press or keyboard interaction hands control to the visitor.
+With reduced motion the scene starts paused. The local poster covers loading and missing WebGL.
 
-Rehearsed at 1360 and 390 px, with responsive fit checks from 320 to 1440 px.
-Moving the view controls into the title bar corrected the compact window balance.
-The clip strip has equal padding around touch targets. The play glyph sits inside
-a wider circular button, which the film tool reads as extra space on the left.
-Both framing gates passed. Software rendering caused sampling gaps, so the recordings
-do not establish frame pacing on physical hardware. No physical mobile test.
+## Rehearsal
+
+The 1360 and 390 px film gates passed. The software renderer dropped samples during
+screen capture, so the contact sheets were checked visually as well. This did not
+measure frame rate on physical devices. We adjusted the button strip insets, kept the
+play and pause icons mounted and moved the camera body slightly during focus to
+keep the front of the extended lens inside the crop.
+
+Serve the site as described in the README. Run `node showcase/check.mjs` from the
+repository root to check responsive fit, language switching and interactive controls.
+Set CHROME_PATH to an installed Chromium executable if Chrome is unavailable.

@@ -17,7 +17,7 @@ struct ViewerView: View {
             case .loading(let fraction):
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text(fraction > 0.01 ? "Loading \(Int(fraction * 100))%" : "Loading")
+                    Text(String(localized: "Loading") + (fraction > 0.01 ? " \(Int(fraction * 100))%" : ""))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()

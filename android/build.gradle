@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' version '9.5.0' }
+
+android {
+    namespace = 'dev.cobanov.orbit'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'dev.cobanov.orbit'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.1.0-dev'
+    }
+    sourceSets.main.assets.srcDirs = ['../desktop/dist']
+}
+
+tasks.register('buildViewer', Exec) {
+    workingDir '../desktop'
+    commandLine 'npm', 'run', 'build'
+}
+tasks.named('preBuild').configure { dependsOn 'buildViewer' }
+
+dependencies { implementation 'androidx.activity:activity:1.13.0' }

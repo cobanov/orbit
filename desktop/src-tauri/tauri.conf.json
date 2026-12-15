@@ -85,6 +85,21 @@
         "description": "STL 3D model",
         "role": "Viewer",
         "mimeType": "model/stl"
+      },
+      {
+        "ext": [
+          "usdz",
+          "3mf",
+          "ply",
+          "fbx",
+          "step",
+          "stp",
+          "iges",
+          "igs"
+        ],
+        "name": "3D model",
+        "description": "3D model",
+        "role": "Viewer"
       }
     ],
     "windows": {
