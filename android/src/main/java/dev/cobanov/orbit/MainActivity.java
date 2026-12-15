@@ -4,13 +4,16 @@ import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 import android.content.*;
 import android.database.Cursor;
-import android.graphics.Insets;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.util.Base64;
-import android.view.WindowInsets;
+import android.widget.FrameLayout;
 import android.webkit.*;
 import android.widget.Toast;
 import java.io.*;
@@ -28,8 +31,16 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         view = new WebView(this);
-        setContentView(view);
-        getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        // WebView draws across its own padding on edge-to-edge Android versions.
+        // Inset its parent so both the WebGL canvas and the touch targets fit.
+        FrameLayout safeArea = new FrameLayout(this);
+        safeArea.setBackgroundColor(0xff0e1012);
+        safeArea.addView(view);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        setContentView(safeArea);
+        androidx.core.view.WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), safeArea);
+        bars.setAppearanceLightStatusBars(false);
+        bars.setAppearanceLightNavigationBars(false);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 view.evaluateJavascript("window.orbitBack?.()", result -> {
@@ -37,12 +48,10 @@ public final class MainActivity extends ComponentActivity {
                 });
             }
         });
-        view.setOnApplyWindowInsetsListener((v, i) -> {
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                v.setPadding(b.left,b.top,b.right,b.bottom);
-            }
-            return i;
+        ViewCompat.setOnApplyWindowInsetsListener(safeArea, (v, insets) -> {
+            Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(b.left, b.top, b.right, b.bottom);
+            return insets;
         });
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
