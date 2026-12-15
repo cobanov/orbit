@@ -21,7 +21,6 @@ struct GalleryLayout {
 }
 
 struct HomeView: View {
-    @State private var showingAR = false
     @Environment(Library.self) private var library
     @Environment(Router.self) private var router
 
@@ -160,14 +159,13 @@ struct HomeView: View {
                     ExtendedViewer(source: source)
                         .toolbar(.hidden, for: .navigationBar)
                         .overlay(alignment: .bottom) {
-                            #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
-                            if ext == "usdz", USDPreview.supported {
-                                Button("View in AR", systemImage: "arkit") { showingAR = true }
-                                    .buttonStyle(.borderedProminent).padding(.bottom, 16)
+                            #if !targetEnvironment(macCatalyst)
+                            if ext == "usdz", ARPreviewButton.supported {
+                                ARPreviewButton(url: source.url)
+                                    .padding(.bottom, 16)
                             }
                             #endif
                         }
-                        .sheet(isPresented: $showingAR) { USDPreview(url: source.url) }
                         .onAppear { library.touch(source) }
                 } else {
                     ViewerView(source: source)

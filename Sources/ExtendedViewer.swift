@@ -3,12 +3,41 @@ import QuickLook
 import WebKit
 #if !targetEnvironment(macCatalyst)
 import ARKit
-#endif
 
-struct USDPreview: UIViewControllerRepresentable {
-    #if !targetEnvironment(macCatalyst)
-    static var supported: Bool { ARWorldTrackingConfiguration.isSupported }
-    #endif
+struct ARPreviewButton: View {
+    let url: URL
+    @State private var isPresented = false
+
+    static var supported: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        ProcessInfo.processInfo.arguments.contains("-testARPreview")
+        #else
+        ARWorldTrackingConfiguration.isSupported
+        #endif
+    }
+
+    var body: some View {
+        Button("View in AR", systemImage: "arkit") { isPresented = true }
+            .buttonStyle(.borderedProminent)
+            .sheet(isPresented: $isPresented) {
+                VStack(spacing: 0) {
+                    // Keep the exit outside Quick Look, even when its controls are hidden.
+                    Button("Done") { isPresented = false }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("closeARPreview")
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.horizontal)
+                        .padding(.vertical, 8)
+                    USDPreview(url: url)
+                }
+                .presentationDragIndicator(.visible)
+            }
+    }
+}
+
+private struct USDPreview: UIViewControllerRepresentable {
     let url: URL
     func makeCoordinator() -> Document { Document(url: url) }
     func makeUIViewController(context: Context) -> QLPreviewController {
@@ -23,14 +52,12 @@ struct USDPreview: UIViewControllerRepresentable {
         init(url: URL) { self.url = url }
         func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
         func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
-            #if targetEnvironment(macCatalyst)
-            url as NSURL
-            #else
             ARQuickLookPreviewItem(fileAt: url)
-            #endif
         }
     }
 }
+
+#endif
 
 /// Serve the same offline renderer on Apple platforms. Only selected files have numbered routes.
 struct ExtendedViewer: UIViewRepresentable {

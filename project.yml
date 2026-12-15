@@ -147,3 +147,21 @@ targets:
         MACOSX_DEPLOYMENT_TARGET: "26.0"
         SUPPORTS_MACCATALYST: YES
         GENERATE_INFOPLIST_FILE: YES
+  OrbitUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Orbit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.orbit.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Orbit
+schemes:
+  OrbitPreviewTests:
+    build:
+      targets:
+        Orbit: all
+    test:
+      targets: [OrbitUITests]
