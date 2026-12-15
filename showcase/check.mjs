@@ -67,6 +67,38 @@ try {
     const v=window.orbitViewer
     return v.canvas.clientWidth===390 && v.camera.position.distanceTo(v.home.position)<.001
   }))
+  // Finish an older load last and ensure Clear removes the active model.
+  const race = await page.evaluate(async () => {
+    const viewer = window.orbitViewer
+    const file = async name => ({name, blob: await (await fetch('/app/samples/'+name)).blob()})
+    const older = await file('Helix.stl')
+    const newer = await file('Caldera.ply')
+    const buffer = await older.blob.arrayBuffer()
+    let release
+    older.blob.arrayBuffer = () => new Promise(resolve => { release = () => resolve(buffer) })
+    const slow = viewer.load([older])
+    await viewer.load([newer])
+    const active = viewer.model
+    release()
+    await slow
+    const current = viewer.stats.fileName
+    viewer.clear()
+    return {current, afterClear: viewer.scene.children.includes(active)}
+  })
+  assert.deepEqual(race, {current:'Caldera.ply', afterClear:false})
+
+  // Simulate Apple's embedded viewer with a missing local file and no native navigation bar.
+  const missing = await browser.newPage()
+  await missing.addInitScript(() => {
+    window.orbitFiles = [{name: 'lost.zip', path: 'imports/0'}]
+    window.webkit = {messageHandlers: {closeViewer: {postMessage: () => { window.didClose = true }}}}
+  })
+  await missing.route('**/imports/0', route => route.fulfill({status:404,body:''}))
+  await missing.goto(base+'/app/')
+  await missing.getByText('The file could not be read.').waitFor()
+  await missing.getByRole('button',{name:'Back',exact:true}).click()
+  assert.equal(await missing.evaluate(() => window.didClose), true)
+  await missing.close()
   const app=await browser.newPage({locale:'tr-TR',viewport:{width:390,height:844}})
   watch(app)
   // Upgrades must ignore the previous language setting, even on a Turkish device.

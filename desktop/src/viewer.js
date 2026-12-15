@@ -3,6 +3,16 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { studioEnvironment } from "./studio.js";
 import { loadModel } from "./loaders.js";
 
+function disposeModel(root) {
+  root.traverse((o) => {
+    o.geometry?.dispose();
+    for (const m of [].concat(o.material || [])) {
+      for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
+      m.dispose();
+    }
+  });
+}
+
 const FOV = 32;
 const ANGLES = {
   Home: [0.62, 0.32],
@@ -90,9 +100,16 @@ export class Viewer extends EventTarget {
 
   // MARK: Loading
 
+  generation = 0;
+
   async load(files, onProgress) {
     this.clear();
+    const generation = this.generation;
     const { root, clips, stats } = await loadModel(files, this.renderer, onProgress);
+    if (generation !== this.generation) {
+      disposeModel(root);
+      return;
+    }
     this.stats = stats;
     this.fill.intensity = ["OBJ","FBX"].includes(stats.format) ? 2.4 : window.orbitFiles ? 1.5 : 0;
     root.traverse((o) => {
@@ -129,6 +146,7 @@ export class Viewer extends EventTarget {
   }
 
   clear() {
+    this.generation++;
     this.skeleton = false;
     this.controls.autoRotate = false;
     this.homing = null;
@@ -137,13 +155,7 @@ export class Viewer extends EventTarget {
     this.originals.clear();
     if (this.model) {
       this.scene.remove(this.model);
-      this.model.traverse((o) => {
-        o.geometry?.dispose();
-        for (const m of [].concat(o.material || [])) {
-          for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
-          m.dispose();
-        }
-      });
+      disposeModel(this.model);
     }
     this.mixer?.stopAllAction();
     this.model = null;

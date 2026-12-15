@@ -1,4 +1,4 @@
-import { bindDrop } from "./files.js";
+import { bindDrop, modelSelection } from "./files.js";
 
 import "./style.css";
 import { Viewer } from "./viewer.js";
@@ -141,6 +141,7 @@ const animbar = $(".animbar"), title = $(".title"), group = $(".topbar .group"),
 let viewer = null;
 let current = null; // { id, name }
 let loadToken = 0;
+let selection = 0;
 
 // MARK: Home
 
@@ -177,15 +178,19 @@ async function renderHome() {
 }
 
 async function openItem(item) {
+  const request = ++selection;
   if (item.sample) {
     const name = item.file.split("/").pop();
     try {
       const response = await fetch(item.file);
       if (!response.ok) throw Error();
-      return show([{ name, blob: await response.blob() }], item);
+      const blob = await response.blob();
+      if (request === selection) return show([{ name, blob }], item);
+      return;
     } catch { return toast("The file could not be read."); }
   }
   const files = await library.files(item.id);
+  if (request !== selection) return;
   if (!files) { toast("This model was too big to keep. Open the file again."); return pick(); }
   library.touch(item.id);
   show(files, { id: item.id, name: item.name });
@@ -195,12 +200,17 @@ function pick() { input.value = ""; input.click(); }
 input.addEventListener("change", () => openFiles([...input.files].map((f) => ({ name: f.name, blob: f }))));
 
 /** Files chosen, dropped or handed over by Explorer: kept in Recent, then shown. */
-async function openFiles(files) {
-  const main = mainFile(files);
+async function openFiles(files, request = ++selection, inMemory = false) {
+  files = modelSelection(files);
+  const main = files[0];
   if (!main) { toast("Choose a supported model file or ZIP."); return; }
   const name = main.name.split(/[\\/]/).pop().replace(/\.[^.]+$/, "") || main.name;
   let item = null;
-  try { item = await library.add(name, main, files); } catch { /* storage full or off: still show it */ }
+  if (!inMemory) {
+    try { item = await library.add(name, main, files); } catch { /* storage full or off */ }
+  }
+  if (request !== selection) return;
+  if (!item) toast("Opened in memory. This model won't be saved in Recent.");
   show(files, { id: item?.id ?? null, name });
 }
 
@@ -211,15 +221,6 @@ async function show(files, info) {
   current = info;
   home.classList.add("hidden");
   viewerEl.classList.remove("hidden");
-  if (!viewer) {
-    viewer = new Viewer(canvas);
-    window.orbitViewer = viewer; // for checks from the console
-    viewer.addEventListener("options", syncTools);
-    viewer.addEventListener("time", updateTime);
-    viewer.addEventListener("clipchange", updateClip);
-    viewer.addEventListener("queue", updateClip);
-    viewer.addEventListener("playing", updatePlaying);
-  }
   title.textContent = info.name;
   $(".document small").textContent = "";
   document.title = `${info.name} – Orbit`;
@@ -230,10 +231,19 @@ async function show(files, info) {
   status.innerHTML = `<div class="box"><div class="spinner"></div><p>Loading</p></div>`;
   const token = ++loadToken;
   try {
+    if (!viewer) {
+      viewer = new Viewer(canvas);
+      window.orbitViewer = viewer; // for checks from the console
+      viewer.addEventListener("options", syncTools);
+      viewer.addEventListener("time", updateTime);
+      viewer.addEventListener("clipchange", updateClip);
+      viewer.addEventListener("queue", updateClip);
+      viewer.addEventListener("playing", updatePlaying);
+    }
     await viewer.load(files, (f) => { if (token === loadToken) $("p", status).textContent = `Loading ${Math.round(f * 100)}%`; });
   } catch (error) {
     if (token !== loadToken) return;
-    viewer.clear();
+    viewer?.clear();
     const message = error instanceof LoadError ? error.message : error?.message || "The file could not be read.";
     status.innerHTML = `<div class="box"><h3>Couldn't Open the Model</h3><p>${esc(message)}</p></div>`;
     return;
@@ -260,6 +270,7 @@ function goHome() {
   if (window.orbitFiles) return window.webkit.messageHandlers.closeViewer.postMessage(null);
   if (viewerEl.classList.contains("hidden")) return;
   loadToken++;
+  selection++;
   closeMenus();
   viewer?.clear();
   viewerEl.classList.add("hidden");
@@ -676,16 +687,23 @@ bindDrop(openFiles, () => toast("The file could not be read."));
 
 // Native hosts expose only the selected files through short-lived local URLs.
 window.orbitOpen = async entries => {
+  const request = ++selection;
   try {
     const files = await Promise.all(entries.map(async ({name,path}) => {
       const res = await fetch(path);
       if (!res.ok) throw Error("The file could not be read.");
       return {name,blob:await res.blob()};
     }));
-    if (!window.orbitFiles) return await openFiles(files);
+    if (request !== selection) return;
+    if (!window.orbitFiles) return await openFiles(files, request);
     await show(files,{id:null,name:mainFile(files).name});
   } catch {
-    toast("The file could not be read.");
+    if (request !== selection) return;
+    if (window.orbitFiles) {
+      // Even if fetching the very first file fails, the native host still needs Back.
+      viewerEl.classList.remove("hidden");
+      status.innerHTML = "<div class='box'><h3>Couldn't Open the Model</h3><p>The file could not be read.</p></div>";
+    } else toast("The file could not be read.");
   }
 };
 window.orbitBack = () => {
@@ -716,11 +734,13 @@ if (requested) samples().then(items => {
 const incoming = window.frameElement?.orbitSelection;
 if (incoming) {
   delete window.frameElement.orbitSelection;
-  openFiles(incoming);
+  openFiles(incoming, ++selection, true);
 } else if (location.hash.startsWith("#local=")) {
   const id = location.hash.slice(7);
   history.replaceState(null, "", location.pathname);
+  const request = ++selection;
   library.files(id).then(files => {
+    if (request !== selection) return;
     const main = files && mainFile(files);
     if (!main) throw Error();
     return show(files, { id, name: main.name.split("/").pop().replace(/\.[^.]+$/, "") });

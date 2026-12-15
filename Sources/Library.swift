@@ -5,8 +5,8 @@ import UniformTypeIdentifiers
 extension UTType {
     nonisolated static let glb = UTType(importedAs: "org.khronos.glb")
     nonisolated static let gltf = UTType(importedAs: "org.khronos.gltf")
-    nonisolated static let obj = UTType(importedAs: "public.geometry-definition-format")
-    nonisolated static let stl = UTType(importedAs: "public.standard-tesselated-geometry-format")
+    nonisolated static let obj = UTType("public.geometry-definition-format") ?? UTType(importedAs: "public.geometry-definition-format")
+    nonisolated static let stl = UTType("public.standard-tesselated-geometry-format") ?? UTType(importedAs: "public.standard-tesselated-geometry-format")
     /// Everything orbit opens.
     nonisolated static let extensions = ["glb","gltf","obj","stl","3mf","ply","usdz","step","stp","iges","igs","fbx","zip"]
     nonisolated static let extras = ["mtl","bin","png","jpg","jpeg","webp","ktx2","bmp"]
@@ -68,6 +68,7 @@ nonisolated enum ImportError: LocalizedError {
 /// Every file opened in orbit is copied here, so it opens again in a tap even after the original moves.
 @Observable final class Library {
     private(set) var items: [ModelItem] = []
+    var persistenceError: String?
     private var thumbnailVersion = 0
 
     @ObservationIgnored private let root: URL
@@ -114,20 +115,35 @@ nonisolated enum ImportError: LocalizedError {
               companions.count <= 255,
               companions.allSatisfy({ UTType.extras.contains($0.pathExtension.lowercased()) }) else { throw ImportError.selection }
         let staged = try await Self.stage(url, root: root, companions: companions)
-        if companions.isEmpty, let index = items.firstIndex(where: { ($0.companions ?? []).isEmpty && $0.fileName == staged.fileName && $0.size == staged.size }) {
+        var keepStaged = false
+        defer { if !keepStaged { try? FileManager.default.removeItem(at: folder(staged.id)) } }
+
+        let item: ModelItem
+        if companions.isEmpty, let index = items.firstIndex(where: {
+            ($0.companions ?? []).isEmpty && $0.fileName == staged.fileName && $0.size == staged.size
+        }) {
+            var updated = items
+            updated[index].openedAt = .now
+            item = updated[index]
+            // Only the timestamp changes in the index. Keep the previous export if the write fails.
+            try writeIndex(updated)
             let fresh = folder(staged.id).appendingPathComponent(staged.fileName)
-            defer { try? FileManager.default.removeItem(at: folder(staged.id)) }
-            _ = try FileManager.default.replaceItemAt(fileURL(items[index]), withItemAt: fresh)
-            dropThumbnail(source(items[index]))
-            items[index].openedAt = .now
-            save()
-            return items[index]
-        }
-        let name = (staged.fileName as NSString).deletingPathExtension
-        let item = ModelItem(id: staged.id, name: name.isEmpty ? staged.fileName : name, fileName: staged.fileName,
+            _ = try FileManager.default.replaceItemAt(fileURL(item), withItemAt: fresh)
+            items = updated
+            dropThumbnail(source(item))
+        } else {
+            let name = (staged.fileName as NSString).deletingPathExtension
+            item = ModelItem(id: staged.id, name: name.isEmpty ? staged.fileName : name, fileName: staged.fileName,
                              size: staged.size, openedAt: .now, companions: companions.map(\.lastPathComponent))
-        items.append(item)
-        save()
+            try writeIndex(items + [item])
+            keepStaged = true
+            items.append(item)
+        }
+        // Only the app's own Inbox copy can be discarded, and only after a successful import.
+        let inbox = URL.documentsDirectory.appendingPathComponent("Inbox", isDirectory: true)
+        if url.resolvingSymlinksInPath().path.hasPrefix(inbox.resolvingSymlinksInPath().path + "/") {
+            try? FileManager.default.removeItem(at: url)
+        }
         return item
     }
 
@@ -160,12 +176,6 @@ nonisolated enum ImportError: LocalizedError {
             try? FileManager.default.removeItem(at: folder)
             throw ImportError.separateFiles
         }
-        // "Open in…" from Mail and others drops a copy in our own Inbox; that copy is ours to tidy away. Only ours:
-        // an Inbox folder elsewhere (iCloud Drive/Documents/Inbox, another app's) holds the user's files.
-        let inbox = URL.documentsDirectory.appendingPathComponent("Inbox", isDirectory: true)
-        if url.resolvingSymlinksInPath().path.hasPrefix(inbox.resolvingSymlinksInPath().path + "/") {
-            try? FileManager.default.removeItem(at: url)
-        }
         let size = (try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
         return Staged(id: id, fileName: url.lastPathComponent, size: size)
     }
@@ -183,31 +193,31 @@ nonisolated enum ImportError: LocalizedError {
 
     func touch(_ source: ModelSource) {
         guard let index = items.firstIndex(where: { $0.id == source.libraryID }) else { return }
-        items[index].openedAt = .now
-        save()
+        var updated = items
+        updated[index].openedAt = .now
+        do {
+            try writeIndex(updated)
+            items = updated
+        } catch { persistenceError = error.localizedDescription }
     }
 
-    func remove(_ item: ModelItem) {
-        deleteFiles(item)
-        items.removeAll { $0.id == item.id }
-        save()
+    func remove(_ item: ModelItem) { removeFiles([item]) }
+    func removeAll() { removeFiles(items) }
+
+    private func removeFiles(_ targets: [ModelItem]) {
+        do {
+            for item in targets {
+                let dir = folder(item.id)
+                if FileManager.default.fileExists(atPath: dir.path) { try FileManager.default.removeItem(at: dir) }
+                dropThumbnail(source(item))
+                items.removeAll { $0.id == item.id }
+            }
+            try writeIndex(items)
+        } catch { persistenceError = error.localizedDescription }
     }
 
-    func removeAll() {
-        items.forEach(deleteFiles)
-        items = []
-        save()
-    }
-
-    private func deleteFiles(_ item: ModelItem) {
-        try? FileManager.default.removeItem(at: folder(item.id))
-        dropThumbnail(source(item))
-    }
-
-    private func save() {
-        if let data = try? JSONEncoder().encode(items) {
-            try? data.write(to: indexURL, options: .atomic)
-        }
+    private func writeIndex(_ updated: [ModelItem]) throws {
+        try JSONEncoder().encode(updated).write(to: indexURL, options: .atomic)
     }
 
     // MARK: Thumbnails
@@ -262,43 +272,69 @@ nonisolated enum ImportError: LocalizedError {
     var picking = false
     var showSettings = false
 
-    /// A .glb, .gltf, .obj or .stl dragged onto the window. The system's copy lasts only while it is handed over, so it is
-    /// copied first and imported from there.
+    private var requestID = 0
+
+    // Provider URLs expire when the callback returns. Keep all files together until import finishes.
     func open(dropped providers: [NSItemProvider], into library: Library) -> Bool {
-        guard let provider = providers.first,
-              let type = UTType.models.first(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) })
-        else { return false }
-        provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, _ in
-            guard let url else { return }
-            let copy = FileManager.default.temporaryDirectory
-                .appendingPathComponent(UUID().uuidString, isDirectory: true)
-                .appendingPathComponent(url.lastPathComponent)
-            do {
-                try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try FileManager.default.copyItem(at: url, to: copy)
-            } catch { return }
-            Task { @MainActor in self.open(copy, into: library) }
+        guard !providers.isEmpty else { return false }
+        let files = providers.compactMap { provider -> (NSItemProvider, String)? in
+            guard let type = UTType.selection.first(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) })
+            else { return nil }
+            return (provider, type.identifier)
+        }
+        guard !files.isEmpty else { return false }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        startImport(into: library, temporary: folder) {
+            guard files.count <= 256 else { throw ImportError.selection }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            var urls: [URL] = []
+            for (provider, type) in files {
+                let copy: URL = try await withCheckedThrowingContinuation { continuation in
+                    provider.loadFileRepresentation(forTypeIdentifier: type) { original, error in
+                        do {
+                            guard let original else { throw error ?? ImportError.selection }
+                            let url = folder.appendingPathComponent(original.lastPathComponent)
+                            try FileManager.default.copyItem(at: original, to: url)
+                            continuation.resume(returning: url)
+                        } catch { continuation.resume(throwing: error) }
+                    }
+                }
+                urls.append(copy)
+            }
+            return urls
         }
         return true
     }
 
     func open(_ urls: [URL], into library: Library) {
-        guard let model = urls.first(where: { UTType.extensions.contains($0.pathExtension.lowercased()) }) else {
-            error = ImportError.selection.localizedDescription
-            return
-        }
-        open(model, into: library, companions: urls.filter { $0 != model })
+        startImport(into: library) { urls }
     }
 
-    func open(_ url: URL, into library: Library, companions: [URL] = []) {
+    func open(_ url: URL, into library: Library) {
+        open([url], into: library)
+    }
+
+    @discardableResult
+    func startImport(into library: Library, temporary: URL? = nil,
+                     files: @escaping @MainActor () async throws -> [URL]) -> Task<Void, Never> {
+        requestID += 1
+        let request = requestID
         importing = true
-        Task {
-            defer { importing = false }
+        error = nil
+        return Task {
+            defer {
+                if let temporary { try? FileManager.default.removeItem(at: temporary) }
+                if request == requestID { importing = false }
+            }
             do {
-                let item = try await library.importFile(url, companions: companions)
-                path = [library.source(item)]
+                let urls = try await files()
+                guard request == requestID else { return }
+                guard let model = urls.first(where: { UTType.extensions.contains($0.pathExtension.lowercased()) })
+                else { throw ImportError.selection }
+                let item = try await library.importFile(model, companions: urls.filter { $0 != model })
+                if request == requestID { path = [library.source(item)] }
             } catch {
-                self.error = error.localizedDescription
+                if request == requestID { self.error = error.localizedDescription }
             }
         }
     }

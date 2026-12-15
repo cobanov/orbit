@@ -486,6 +486,14 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            .alert("Couldn’t Update Recents", isPresented: Binding(
+                get: { library.persistenceError != nil },
+                set: { if !$0 { library.persistenceError = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(library.persistenceError ?? "")
+            }
             .confirmationDialog("Remove every recent model from orbit?", isPresented: $confirmClear,
                                 titleVisibility: .visible) {
                 Button("Clear Recents", role: .destructive) { library.removeAll() }

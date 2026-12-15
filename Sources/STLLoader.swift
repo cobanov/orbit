@@ -5,7 +5,7 @@ import SceneKit
 /// By convention it is in millimeters with Z up; orbit turns it into meters with Y up, like glTF, so the
 /// dimensions read right and the model stands on the floor.
 nonisolated enum STLLoader {
-    /// About 1 GB of vertex data; past this a phone runs out of memory before it draws anything.
+    /// An absolute limit, further constrained by the device memory budget below.
     static let maxTriangles = 12_000_000
 
     struct Mesh {
@@ -20,6 +20,9 @@ nonisolated enum STLLoader {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
         let mesh = try isOBJ ? OBJLoader.parse(data, progress: progress) : parse(data, progress: progress)
         guard mesh.triangles > 0 else { throw LoadError.empty }
+        guard fitsMemory(triangles: mesh.triangles, physicalMemory: ProcessInfo.processInfo.physicalMemory) else {
+            throw LoadError.unreadable("This mesh needs more memory than the device can spare. Try a decimated copy.")
+        }
         guard mesh.positions.allSatisfy({ abs($0.x) <= 1e9 && abs($0.y) <= 1e9 && abs($0.z) <= 1e9 }) else {
             throw LoadError.unreadable("The model contains invalid or out-of-range coordinates.")
         }
@@ -159,13 +162,20 @@ nonisolated enum STLLoader {
             + "(\(maxTriangles.formatted())). Try a decimated copy.")
     }
 
+    static func fitsMemory(triangles: Int, physicalMemory: UInt64) -> Bool {
+        // Three expanded corners, each with a position, six packed floats and an index.
+        let bytesPerTriangle = 3 * (MemoryLayout<SIMD3<Float>>.stride + 6 * MemoryLayout<Float>.stride + 4)
+        return triangles >= 0 && UInt64(triangles) <= physicalMemory / 4 / UInt64(bytesPerTriangle)
+    }
+
     /// Flat-shaded triangles, each with its own face normal: STL has no smoothing, and CAD parts look right flat.
     /// Grey clay, both sides drawn, since many STL files have triangles facing the wrong way.
     private static func geometry(_ mesh: Mesh) -> SCNGeometry {
         let count = mesh.positions.count
-        var interleaved = [Float](repeating: 0, count: count * 6)
+        var data = Data(count: count * 6 * MemoryLayout<Float>.stride)
         mesh.positions.withUnsafeBufferPointer { p in
-            interleaved.withUnsafeMutableBufferPointer { out in
+            data.withUnsafeMutableBytes { raw in
+                let out = raw.bindMemory(to: Float.self)
                 var t = 0
                 while t + 2 < count {
                     let a = p[t], b = p[t + 1], c = p[t + 2]
@@ -181,7 +191,6 @@ nonisolated enum STLLoader {
                 }
             }
         }
-        let data = interleaved.withUnsafeBufferPointer { Data(buffer: $0) }
         let stride = 6 * MemoryLayout<Float>.size
         let vertices = SCNGeometrySource(data: data, semantic: .vertex, vectorCount: count, usesFloatComponents: true,
                                          componentsPerVector: 3, bytesPerComponent: 4, dataOffset: 0, dataStride: stride)

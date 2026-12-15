@@ -7,3 +7,5 @@ www/app/
 
 showcase/node_modules/
 www/demo/
+
+__pycache__/

@@ -63,3 +63,18 @@ test("PLY point clouds and indexed meshes", async () => {
   const mesh = await open("mesh.ply", header+"element face 1\nproperty list uchar int vertex_indices\n"+body+"3 0 1 2\n");
   assert.equal(mesh.stats.triangles,1);
 });
+
+import { modelSelection } from "./src/files.js";
+import { add, MAX_BYTES } from "./src/library.js";
+
+test("a folder keeps one model and companions without unrelated documents", () => {
+  const files = ["notes.pdf", "a/chair.obj", "b/table.obj", "a/paint.MTL", "a/wood.png"]
+    .map(name => ({name}));
+  assert.deepEqual(modelSelection(files), [files[1],files[3],files[4]]);
+  assert.deepEqual(modelSelection([{name:"part.stl"}, ...files]), [{name:"part.stl"}]);
+});
+
+test("an oversized model never reaches IndexedDB or evicts an older entry", async () => {
+  const main = {name:"big.obj",blob:{size:MAX_BYTES}};
+  assert.equal(await add("big", main, [main,{name:"wood.png",blob:{size:1}}]),null);
+});

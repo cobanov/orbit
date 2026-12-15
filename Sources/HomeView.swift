@@ -172,7 +172,7 @@ struct HomeView: View {
                 }
             }
         }
-        .onDrop(of: UTType.models, isTargeted: nil) { router.open(dropped: $0, into: library) }
+        .onDrop(of: UTType.selection, isTargeted: nil) { router.open(dropped: $0, into: library) }
         .fileImporter(isPresented: $router.picking, allowedContentTypes: UTType.selection, allowsMultipleSelection: true) { result in
             switch result {
             case .success(let url): router.open(url, into: library)
@@ -194,7 +194,13 @@ struct HomeView: View {
             }
         }
         #endif
-        .alert("Couldn't Open the File", isPresented: Binding(get: { router.error != nil }, set: { if !$0 { router.error = nil } })) {
+        .onChange(of: library.persistenceError) {
+            if let message = library.persistenceError, !router.showSettings {
+                router.error = message
+                library.persistenceError = nil
+            }
+        }
+        .alert("Orbit", isPresented: Binding(get: { router.error != nil }, set: { if !$0 { router.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(router.error ?? "")

@@ -15,7 +15,10 @@ APP_ID=dev.cobanov.orbit
 [[ -f ~/.appstoreconnect/orbit.env ]] && source ~/.appstoreconnect/orbit.env
 KEY_ID=${ASC_KEY_ID:?set ASC_KEY_ID or put it in ~/.appstoreconnect/orbit.env}
 ISSUER=${ASC_ISSUER_ID:?set ASC_ISSUER_ID or put it in ~/.appstoreconnect/orbit.env}
+KEY_ID=${ASC_KEY_ID:-$KEY_ID}
+ISSUER=${ASC_ISSUER_ID:-$ISSUER}
 KEY=$HOME/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8
+[[ -n $KEY_ID && -n $ISSUER && -s "$KEY" ]] || { echo "Missing App Store Connect signing credentials"; exit 1; }
 KEYCHAIN=$HOME/Library/Keychains/cobanov-signing.keychain-db
 CERT=$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Apple Distribution/ {print $2; exit}')
 [[ -n $CERT ]] || { echo "no Apple Distribution identity in $KEYCHAIN (run through ~/bin/signing-run)"; exit 1 }
