@@ -10,6 +10,8 @@
   uv run tools/store.py submit         # sends the version to App Review
 Add --mac to any of the last four for the Mac version (Mac Catalyst, same record): its own texts, review notes,
 mac-*.png screenshots (tools/mac-shots.sh) and build. The name, subtitle, category and age rating are shared.
+For localized screenshots, run each capture script with SHOT_LOCALE=en-US or SHOT_LOCALE=tr.
+Use <dir>/en-US and <dir>/tr as output folders, then pass their parent <dir> to shots.
 
 The app record itself is created once by hand in App Store Connect: the API can't create apps. App Privacy is a web
 form too; the answer is "Data Not Collected". Idempotent: run it again after changing the text below. The review
@@ -53,6 +55,7 @@ SITE = "https://orbit.cobanov.dev"
 TEXT = {
     "en-US": {
         "name": "orbit: 3D Model Viewer",
+        "whatsNew": "Open textured OBJ and ZIP files, view scans, print meshes and CAD surfaces, try the animated camera and use Orbit in Turkish.",
         "subtitle": "Meshes, scans and animations",
         "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,animation,blender,wireframe,cad,inspect,mesh",
         "promo": "Inspect a 3D model in studio light, turn on wireframe or play its animations. Models open locally on your device.",
@@ -68,8 +71,29 @@ For noncommercial use under PolyForm Noncommercial 1.0.0.
 License and credits at {SITE}/license
 Privacy policy at {SITE}/privacy""",
     },
+    "tr": {
+        "name": "orbit: 3B Model Görüntüleyici",
+        "subtitle": "3B taramalar ve animasyonlar",
+        "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,animasyon,blender,cad,doku,baskı,çizim",
+        "promo": "Modeli stüdyo ışığında inceleyin, tel kafesi açın veya animasyonları oynatın. Dosyalarınız cihazınızda kalır.",
+        "whatsNew": "Dokulu OBJ ve ZIP dosyalarını açın. 3B taramaları, baskı modellerini ve CAD yüzeylerini inceleyin. Yeni kamera animasyonlarını ve Türkçe arayüzü deneyin.",
+        "description": f"""Dosyalar, Mail veya AirDrop ile gelen 3B modelleri açın. Dokuları modelle birlikte seçin veya tüm klasörü ZIP olarak açın.
+
+Örnek kamerada Focus ile objektifin hareketini izleyin. Spin ile kamerayı döndürün. Modeli çevirmek için sürükleyin, yakınlaştırmak için iki parmağınızı açın ve görünümü sıfırlamak için iki kez dokunun.
+
+Orbit 1.1 ile GLB, glTF, OBJ ve MTL, STL, USDZ, 3MF, PLY, uyumlu FBX, STEP ve IGES dosyalarını görüntüleyin. CAD yüzeyleri önizleme için üçgenlere dönüştürülür. Uyumlu iPhone ve iPad modellerinde bir USDZ dosyasını doğrudan açıp modeli odanızda görebilirsiniz.
+
+Dosyalar cihazınızda kalır. Son açılan modelleri Ayarlar’dan silebilirsiniz. Hesap, reklam veya uygulama içi satın alma yok.
+
+PolyForm Noncommercial 1.0.0 kapsamında ticari olmayan kullanım içindir.
+Lisans ve katkılar {SITE}/license
+Gizlilik {SITE}/privacy""",
+    },
 }
 MAC_TEXT = {locale: t | {"description": t["description"]
+    .replace("Dosyalar, Mail veya AirDrop", "Finder, Mail veya AirDrop")
+    .replace("iki parmağınızı açın ve görünümü sıfırlamak için iki kez dokunun", "kaydırın ve görünümü sıfırlamak için çift tıklayın")
+    .replace(" Uyumlu iPhone ve iPad modellerinde bir USDZ dosyasını doğrudan açıp modeli odanızda görebilirsiniz.", "")
     .replace("Files, Mail or AirDrop", "Finder, Mail or AirDrop")
     .replace("pinch to zoom and double-tap", "scroll to zoom and double-click")
     .replace(" On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.", "")}
@@ -200,7 +224,7 @@ def upsert_locale(list_path, kind, parent_kind, parent_id, locale, attrs):
 def listing(app):
     texts = MAC_TEXT if MAC else TEXT
     for locale, t in texts.items():
-        for field, limit in (("name", 30), ("subtitle", 30), ("keywords", 100), ("promo", 170), ("description", 4000)):
+        for field, limit in (("name", 30), ("subtitle", 30), ("keywords", 100), ("promo", 170), ("description", 4000), ("whatsNew", 4000)):
             assert len(t[field]) <= limit, f"{locale} {field}: {len(t[field])} > {limit}"
     v = version(app)
     patch("appStoreVersions", v["id"], {"versionString": VERSION, "copyright": f"{time.gmtime().tm_year} Mert Çobanoğlu",
@@ -213,7 +237,7 @@ def listing(app):
         upsert_locale(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations", "appStoreVersionLocalizations",
                       "appStoreVersions", v["id"], locale,
                       {"description": t["description"], "keywords": t["keywords"], "promotionalText": t["promo"],
-                       "whatsNew": "Open textured OBJ and ZIP files, view scans, print meshes and CAD surfaces, try the animated camera and use Orbit in Turkish.",
+                       "whatsNew": t["whatsNew"],
                        "supportUrl": f"{SITE}/support", "marketingUrl": SITE})
         print(f"{locale}: name, subtitle, description, keywords, links")
     patch("appInfos", info["id"], rels={
@@ -266,10 +290,14 @@ def price_and_territories(app):
 
 def shots(version_id, folder):
     for loc in api("GET", f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations")["data"]:
+        locale = loc["attributes"]["locale"]
+        source = Path(folder) / locale
+        if locale == "en-US" and not source.is_dir():
+            source = Path(folder)  # Existing English captures use a flat folder.
         sets = {s["attributes"]["screenshotDisplayType"]: s["id"]
                 for s in api("GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")["data"]}
         for prefix, kind in SHOT_SETS.items():
-            files = sorted(Path(folder).glob(f"{prefix}-*.png"))
+            files = sorted(source.glob(f"{prefix}-*.png"))
             if not files:
                 continue
             set_id = sets.get(kind) or api("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {
