@@ -10,8 +10,6 @@
   uv run tools/store.py submit         # sends the version to App Review
 Add --mac to any of the last four for the Mac version (Mac Catalyst, same record): its own texts, review notes,
 mac-*.png screenshots (tools/mac-shots.sh) and build. The name, subtitle, category and age rating are shared.
-For localized screenshots, run each capture script with SHOT_LOCALE=en-US or SHOT_LOCALE=tr.
-Use <dir>/en-US and <dir>/tr as output folders, then pass their parent <dir> to shots.
 
 The app record itself is created once by hand in App Store Connect: the API can't create apps. App Privacy is a web
 form too; the answer is "Data Not Collected". Idempotent: run it again after changing the text below. The review
@@ -49,13 +47,13 @@ if MAC:
 PLATFORM = "MAC_OS" if MAC else "IOS"
 KEYCHAIN = Path("~/Library/Keychains/cobanov-signing.keychain-db").expanduser()
 BUCKETMARK = "6787063089"  # whose review contact is copied
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 SITE = "https://orbit.cobanov.dev"
 
 TEXT = {
     "en-US": {
         "name": "orbit: 3D Model Viewer",
-        "whatsNew": "Open textured OBJ and ZIP files, view scans, print meshes and CAD surfaces, try the animated camera and use Orbit in Turkish.",
+        "whatsNew": "Explore the animated Turbine, inspect meshes in Material, Clay or Wireframe and switch between six camera angles. Orbit now uses English on every device.",
         "subtitle": "Meshes, scans and animations",
         "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,animation,blender,wireframe,cad,inspect,mesh",
         "promo": "Inspect a 3D model in studio light, turn on wireframe or play its animations. Models open locally on your device.",
@@ -71,29 +69,8 @@ For noncommercial use under PolyForm Noncommercial 1.0.0.
 License and credits at {SITE}/license
 Privacy policy at {SITE}/privacy""",
     },
-    "tr": {
-        "name": "orbit: 3B Model Görüntüleyici",
-        "subtitle": "3B taramalar ve animasyonlar",
-        "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,animasyon,blender,cad,doku,baskı,çizim",
-        "promo": "Modeli stüdyo ışığında inceleyin, tel kafesi açın veya animasyonları oynatın. Dosyalarınız cihazınızda kalır.",
-        "whatsNew": "Dokulu OBJ ve ZIP dosyalarını açın. 3B taramaları, baskı modellerini ve CAD yüzeylerini inceleyin. Yeni kamera animasyonlarını ve Türkçe arayüzü deneyin.",
-        "description": f"""Dosyalar, Mail veya AirDrop ile gelen 3B modelleri açın. Dokuları modelle birlikte seçin veya tüm klasörü ZIP olarak açın.
-
-Örnek kamerada Focus ile objektifin hareketini izleyin. Spin ile kamerayı döndürün. Modeli çevirmek için sürükleyin, yakınlaştırmak için iki parmağınızı açın ve görünümü sıfırlamak için iki kez dokunun.
-
-Orbit 1.1 ile GLB, glTF, OBJ ve MTL, STL, USDZ, 3MF, PLY, uyumlu FBX, STEP ve IGES dosyalarını görüntüleyin. CAD yüzeyleri önizleme için üçgenlere dönüştürülür. Uyumlu iPhone ve iPad modellerinde bir USDZ dosyasını doğrudan açıp modeli odanızda görebilirsiniz.
-
-Dosyalar cihazınızda kalır. Son açılan modelleri Ayarlar’dan silebilirsiniz. Hesap, reklam veya uygulama içi satın alma yok.
-
-PolyForm Noncommercial 1.0.0 kapsamında ticari olmayan kullanım içindir.
-Lisans ve katkılar {SITE}/license
-Gizlilik {SITE}/privacy""",
-    },
 }
 MAC_TEXT = {locale: t | {"description": t["description"]
-    .replace("Dosyalar, Mail veya AirDrop", "Finder, Mail veya AirDrop")
-    .replace("iki parmağınızı açın ve görünümü sıfırlamak için iki kez dokunun", "kaydırın ve görünümü sıfırlamak için çift tıklayın")
-    .replace(" Uyumlu iPhone ve iPad modellerinde bir USDZ dosyasını doğrudan açıp modeli odanızda görebilirsiniz.", "")
     .replace("Files, Mail or AirDrop", "Finder, Mail or AirDrop")
     .replace("pinch to zoom and double-tap", "scroll to zoom and double-click")
     .replace(" On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.", "")}

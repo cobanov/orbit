@@ -69,11 +69,13 @@ try {
   }))
   const app=await browser.newPage({locale:'tr-TR',viewport:{width:390,height:844}})
   watch(app)
+  // Upgrades must ignore the previous language setting, even on a Turkish device.
+  await app.addInitScript(()=>localStorage.setItem('language','tr'))
   await app.goto(base+'/app/')
-  await app.getByRole('button',{name:'Model Aç'}).waitFor()
-  await app.getByRole('button',{name:'Ayarlar'}).click()
-  await app.locator('select.language').selectOption('en')
   await app.getByRole('button',{name:'Open Model'}).waitFor()
+  await app.getByRole('button',{name:'Settings'}).click()
+  assert.equal(await app.locator('.dialog select').count(),0)
+  await app.getByRole('button',{name:'Done'}).click()
   assert.equal(await app.locator('html').getAttribute('lang'),'en')
   assert.equal(await app.locator('.samples .card').count(),2)
   for(const name of ['privacy','support','license']){

@@ -1,10 +1,17 @@
 import { bindDrop } from "./files.js";
-import { t, preference, locale, settings } from "./i18n.js";
+
 import "./style.css";
 import { Viewer } from "./viewer.js";
 import { ACCEPT, LoadError, mainFile } from "./loaders.js";
 import * as library from "./library.js";
 import { isMac, isTauri, listenForOpenedFiles, openLink, saveImage } from "./platform.js";
+
+const locale = "en-US";
+// A private window may block storage. The viewer still works in memory.
+const settings = {
+  read(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  write(key, value) { try { localStorage.setItem(key, value); } catch { /* private session */ } },
+};
 
 // MARK: Little helpers
 
@@ -46,8 +53,8 @@ const format = {
     const d = new Date(ms), now = new Date();
     const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
     const days = Math.round((start(now) - start(d)) / 86400000);
-    if (days === 0) return t("Today");
-    if (days === 1) return t("Yesterday");
+    if (days === 0) return "Today";
+    if (days === 1) return "Yesterday";
     if (days < 7) return d.toLocaleDateString(locale, { weekday: "long" });
     if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" });
     return d.toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
@@ -62,7 +69,7 @@ const format = {
 };
 
 function toast(message) {
-  const el = h(`<div class="toast glass">${esc(t(message))}</div>`);
+  const el = h(`<div class="toast glass">${esc(message)}</div>`);
   document.body.append(el);
   setTimeout(() => el.remove(), 4500);
 }
@@ -90,42 +97,42 @@ app.innerHTML = `
       <header>
         <img src="mark.svg" alt="" />
         <h1>Orbit</h1>
-        <button class="round" data-act="settings" title="${t("Settings")} (${mod},)" aria-label="${t("Settings")}">${icon("gear")}</button>
+        <button class="round" data-act="settings" title="Settings (${mod},)" aria-label="Settings">${icon("gear")}</button>
       </header>
       <button class="open" data-act="pick">
-        <b>${icon("folder")} ${t("Open Model")} <kbd>${mod}O</kbd></b>
-        <span>${t("Drop a model with its textures, or a ZIP.")}</span>
+        <b>${icon("folder")} Open Model <kbd>${mod}O</kbd></b>
+        <span>Drop a model with its textures, or a ZIP.</span>
       </button>
-      <h2 class="recent-title" hidden>${t("Recent")}</h2>
+      <h2 class="recent-title" hidden>Recent</h2>
       <div class="grid recent-models"></div>
-      <h2>${t("Sample models")}</h2>
+      <h2>Sample models</h2>
       <div class="grid samples"></div>
     </div>
   </div>
   <div class="viewer hidden">
-    <div class="viewport"><canvas tabindex="0" aria-label="${t("3D view: drag to turn, scroll to zoom, right-drag or Shift-drag to pan")}"></canvas></div>
+    <div class="viewport"><canvas tabindex="0" aria-label="3D view: drag to turn, scroll to zoom, right-drag or Shift-drag to pan"></canvas></div>
     <div class="status" role="status"></div>
     <div class="topbar">
-      <button class="back" data-act="home" title="${t("Back")} (Esc)" aria-label="${t("Back")}">${icon("back")}</button>
+      <button class="back" data-act="home" title="Back (Esc)" aria-label="Back">${icon("back")}</button>
       <div class="document"><div class="title"></div><small></small></div>
-      <div class="surfaces" role="group" aria-label="${t("Shading")}">
-        ${["Material","Clay","Wireframe"].map(mode=>`<button data-mode="${mode}">${t(mode)}</button>`).join("")}
+      <div class="surfaces" role="group" aria-label="Shading">
+        ${["Material","Clay","Wireframe"].map(mode=>`<button data-mode="${mode}">${mode}</button>`).join("")}
       </div>
       <div class="group hidden">
-        <button data-act="snapshot" title="${t("Snapshot")} (${mod}S)" aria-label="${t("Snapshot")}">${icon("camera")}</button>
-        <button data-act="info" title="${t("Info")} (I)" aria-label="${t("Info")}">${icon("info")}</button>
-        <button data-act="more" aria-label="${t("More")}">${icon("more")}</button>
+        <button data-act="snapshot" title="Snapshot (${mod}S)" aria-label="Snapshot">${icon("camera")}</button>
+        <button data-act="info" title="Info (I)" aria-label="Info">${icon("info")}</button>
+        <button data-act="more" aria-label="More">${icon("more")}</button>
       </div>
     </div>
     <div class="tools glass">
-      <button data-act="angle" aria-haspopup="menu" aria-label="${t("Camera angle")}" title="${t("Camera angle")}">${icon("angle")}</button>
-      <button data-act="fit" aria-label="${t("Reset View")}" title="${t("Reset View")} (R)">${icon("fit")}</button>
-      <button data-act="rotate" aria-label="${t("Auto-Rotate")}" title="${t("Auto-Rotate")} (A)">${icon("rotate")}</button>
+      <button data-act="angle" aria-haspopup="menu" aria-label="Camera angle" title="Camera angle">${icon("angle")}</button>
+      <button data-act="fit" aria-label="Reset View" title="Reset View (R)">${icon("fit")}</button>
+      <button data-act="rotate" aria-label="Auto-Rotate" title="Auto-Rotate (A)">${icon("rotate")}</button>
     </div>
     <div class="animbar glass hidden"></div>
-    <aside inert class="sheet glass" aria-label="${t("Info")}"></aside>
+    <aside inert class="sheet glass" aria-label="Info"></aside>
   </div>
-  <div class="drop-veil"><div>${t("Drop to open in orbit")}</div></div>
+  <div class="drop-veil"><div>Drop to open in orbit</div></div>
   <input type="file" class="hidden" multiple accept="${ACCEPT}" />
 `;
 const home = $(".home"), viewerEl = $(".viewer"), canvas = $("canvas", viewerEl), status = $(".status"), sheet = $(".sheet");
@@ -151,7 +158,7 @@ async function renderHome() {
       <button class="card" title="${esc(item.fileName || item.name)}">
         <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" draggable="false" />` : icon("cube")}</div>
         <div class="meta"><b>${esc(item.name)}</b><small>${esc(meta)}</small></div>
-        ${item.sample ? "" : `<span class="remove" role="button" tabindex="0" aria-label="${t("Remove from Recent")}" title="${t("Remove from Recent")}">${icon("close")}</span>`}
+        ${item.sample ? "" : `<span class="remove" role="button" tabindex="0" aria-label="Remove from Recent" title="Remove from Recent">${icon("close")}</span>`}
       </button>`);
     card.addEventListener("click", (e) => {
       if (e.target.closest(".remove")) { e.stopPropagation(); library.remove(item.id).then(renderHome); return; }
@@ -171,10 +178,10 @@ async function openItem(item) {
       const response = await fetch(name);
       if (!response.ok) throw Error();
       return show([{ name, blob: await response.blob() }], item);
-    } catch { return toast(t("The file could not be read.")); }
+    } catch { return toast("The file could not be read."); }
   }
   const files = await library.files(item.id);
-  if (!files) { toast(t("This model was too big to keep. Open the file again.")); return pick(); }
+  if (!files) { toast("This model was too big to keep. Open the file again."); return pick(); }
   library.touch(item.id);
   show(files, { id: item.id, name: item.name });
 }
@@ -185,7 +192,7 @@ input.addEventListener("change", () => openFiles([...input.files].map((f) => ({ 
 /** Files chosen, dropped or handed over by Explorer: kept in Recent, then shown. */
 async function openFiles(files) {
   const main = mainFile(files);
-  if (!main) { toast(t("Choose a supported model file or ZIP.")); return; }
+  if (!main) { toast("Choose a supported model file or ZIP."); return; }
   const name = main.name.split(/[\\/]/).pop().replace(/\.[^.]+$/, "") || main.name;
   let item = null;
   try { item = await library.add(name, main, files); } catch { /* storage full or off: still show it */ }
@@ -215,15 +222,15 @@ async function show(files, info) {
   animbar.classList.add("hidden");
   closeInfo();
   canvas.classList.remove("shown");
-  status.innerHTML = `<div class="box"><div class="spinner"></div><p>${t("Loading")}</p></div>`;
+  status.innerHTML = `<div class="box"><div class="spinner"></div><p>Loading</p></div>`;
   const token = ++loadToken;
   try {
-    await viewer.load(files, (f) => { if (token === loadToken) $("p", status).textContent = `${t("Loading")} ${Math.round(f * 100)}%`; });
+    await viewer.load(files, (f) => { if (token === loadToken) $("p", status).textContent = `Loading ${Math.round(f * 100)}%`; });
   } catch (error) {
     if (token !== loadToken) return;
     viewer.clear();
     const message = error instanceof LoadError ? error.message : error?.message || "The file could not be read.";
-    status.innerHTML = `<div class="box"><h3>${t("Couldn't Open the Model")}</h3><p>${esc(t(message))}</p></div>`;
+    status.innerHTML = `<div class="box"><h3>Couldn't Open the Model</h3><p>${esc(message)}</p></div>`;
     return;
   }
   if (token !== loadToken) return;
@@ -231,7 +238,7 @@ async function show(files, info) {
   group.classList.remove("hidden");
   const stats = viewer.stats;
   const metric = stats.triangles ? "tris" : "Vertices";
-  $(".document small").textContent = `${stats.format}  ·  ${(stats.triangles || stats.vertices).toLocaleString(locale)} ${t(metric)}`;
+  $(".document small").textContent = `${stats.format}  ·  ${(stats.triangles || stats.vertices).toLocaleString(locale)} ${metric}`;
   canvas.classList.add("shown");
   syncTools();
   buildAnimbar();
@@ -282,17 +289,17 @@ function buildAnimbar() {
   if (!clips.length) { animbar.classList.add("hidden"); return; }
   animbar.innerHTML = `
     <div class="row">
-      <button class="play" aria-label="${t("Pause")}" title="${t("Play/Pause (Space)")}">${icon("pause", true)}</button>
-      <div class="timeline" role="slider" aria-label="${t("Time")}" tabindex="0"><div class="track"></div><div class="head"></div></div>
+      <button class="play" aria-label="Pause" title="Play/Pause (Space)">${icon("pause", true)}</button>
+      <div class="timeline" role="slider" aria-label="Time" tabindex="0"><div class="track"></div><div class="head"></div></div>
     </div>
     <div class="row lower">
       ${clips.length > 1
-        ? `<button class="clipname" aria-label="${t("Animations")}"><span></span><span class="place"></span>${icon("chevron")}</button>`
+        ? `<button class="clipname" aria-label="Animations"><span></span><span class="place"></span>${icon("chevron")}</button>`
         : `<div class="clipname"><span></span></div>`}
       <span class="time"></span>
       <span class="spacer"></span>
-      <button class="speed" aria-label="${t("Speed")}" title="${t("Speed")}"></button>
-      <button class="loop" aria-label="${t("Loop")}" title="${t("Loop")}"></button>
+      <button class="speed" aria-label="Speed" title="Speed"></button>
+      <button class="loop" aria-label="Loop" title="Loop"></button>
     </div>`;
   animbar.classList.remove("hidden");
   $(".play", animbar).onclick = () => viewer.togglePlay();
@@ -354,13 +361,13 @@ function updatePlaying() {
   const play = $(".play", animbar);
   if (!play) return;
   play.innerHTML = icon(viewer.playing ? "pause" : "play", true);
-  play.setAttribute("aria-label", t(viewer.playing ? "Pause" : "Play"));
+  play.setAttribute("aria-label", viewer.playing ? "Pause" : "Play");
 }
 
 function updateLoop() {
   const loop = $(".loop", animbar);
   loop.classList.toggle("on", viewer.loops);
-  loop.setAttribute("aria-label", t(viewer.loops ? "Loop On" : "Loop Off"));
+  loop.setAttribute("aria-label", viewer.loops ? "Loop On" : "Loop Off");
 }
 
 /** Drag or click anywhere on the line; it moves between clips as it crosses them. */
@@ -471,22 +478,22 @@ document.addEventListener("pointerdown", (e) => {
 
 function moreMenu(anchor) {
   menu(anchor, () => [
-    ...(window.orbitFiles ? [] : [{ label: t("Open…"), kbd: `${mod}O`, run: pick }, "-"]),
-    { label: t("Reset View"), kbd: "R", run: () => viewer.resetView() },
-    { label: t("Auto-Rotate"), checked: viewer.autoRotate, kbd: "A", run: () => (viewer.autoRotate = !viewer.autoRotate) },
-    { label: t("Wireframe"), disabled: !viewer.originals.size, checked: viewer.wireframe, kbd: "W", run: () => (viewer.wireframe = !viewer.wireframe) },
-    ...(viewer.isSkinned ? [{ label: t("Show Skeleton"), checked: viewer.skeleton, kbd: "K", run: () => (viewer.skeleton = !viewer.skeleton) }] : []),
+    ...(window.orbitFiles ? [] : [{ label: "Open…", kbd: `${mod}O`, run: pick }, "-"]),
+    { label: "Reset View", kbd: "R", run: () => viewer.resetView() },
+    { label: "Auto-Rotate", checked: viewer.autoRotate, kbd: "A", run: () => (viewer.autoRotate = !viewer.autoRotate) },
+    { label: "Wireframe", disabled: !viewer.originals.size, checked: viewer.wireframe, kbd: "W", run: () => (viewer.wireframe = !viewer.wireframe) },
+    ...(viewer.isSkinned ? [{ label: "Show Skeleton", checked: viewer.skeleton, kbd: "K", run: () => (viewer.skeleton = !viewer.skeleton) }] : []),
     "-",
-    { label: t("Save Snapshot…"), kbd: `${mod}S`, run: snapshot },
+    { label: "Save Snapshot…", kbd: `${mod}S`, run: snapshot },
   ]);
 }
 
 function clipMenu(anchor) {
   menu(anchor, () => [
-    { label: t("Select All"), disabled: viewer.queue.length === viewer.clips.length, keep: true, run: () => viewer.selectAll() },
-    { label: t("Clear All"), disabled: viewer.queue.length === 1, keep: true, run: () => viewer.clearAll() },
+    { label: "Select All", disabled: viewer.queue.length === viewer.clips.length, keep: true, run: () => viewer.selectAll() },
+    { label: "Clear All", disabled: viewer.queue.length === 1, keep: true, run: () => viewer.clearAll() },
     "-",
-    { label: t("Play in turn"), header: true },
+    { label: "Play in turn", header: true },
     ...viewer.clips.map((c) => ({
       label: c.name, small: `${format.seconds(c.duration)} s`, checked: viewer.queue.includes(c.id), keep: true,
       run: () => viewer.toggleClip(c.id),
@@ -523,21 +530,21 @@ function openInfo() {
   const size = { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z };
   const n = (v) => v.toLocaleString(locale);
   sheet.innerHTML = `
-    <header><h3>${t("Info")}</h3><button data-act="close-info">${t("Done")}</button></header>
+    <header><h3>Info</h3><button data-act="close-info">Done</button></header>
     <div class="body">
-      <div class="section"><h4>${t("File")}</h4>${rows([
-        [t("Name"), s.fileName], [t("Size"), format.bytes(s.fileSize)], [t("Format"), s.format],
-        s.version && [t("glTF Version"), s.version], s.generator && [t("Made With"), s.generator], s.copyright && [t("Copyright"), s.copyright],
+      <div class="section"><h4>File</h4>${rows([
+        ["Name", s.fileName], ["Size", format.bytes(s.fileSize)], ["Format", s.format],
+        s.version && ["glTF Version", s.version], s.generator && ["Made With", s.generator], s.copyright && ["Copyright", s.copyright],
       ])}</div>
-      <div class="section"><h4>${t("Geometry")}</h4>${rows([
-        [t("Triangles"), n(s.triangles)], [t("Vertices"), n(s.vertices)], [t("Meshes"), n(s.meshes)],
-        [t("Materials"), n(s.materials)], [t("Textures"), n(s.textures)], [t("Dimensions"), format.dimensions(size)],
+      <div class="section"><h4>Geometry</h4>${rows([
+        ["Triangles", n(s.triangles)], ["Vertices", n(s.vertices)], ["Meshes", n(s.meshes)],
+        ["Materials", n(s.materials)], ["Textures", n(s.textures)], ["Dimensions", format.dimensions(size)],
       ])}</div>
-      ${viewer.clips.length || s.skins || s.morphTargets ? `<div class="section"><h4>${t("Animation")}</h4>${rows([
+      ${viewer.clips.length || s.skins || s.morphTargets ? `<div class="section"><h4>Animation</h4>${rows([
         ...viewer.clips.map((c) => [c.name, `${format.seconds(c.duration)} s`]),
-        s.skins && [t("Skeletons"), n(s.skins)], s.skins && [t("Bones"), n(s.joints)], s.morphTargets && [t("Morph Targets"), n(s.morphTargets)],
+        s.skins && ["Skeletons", n(s.skins)], s.skins && ["Bones", n(s.joints)], s.morphTargets && ["Morph Targets", n(s.morphTargets)],
       ])}</div>` : ""}
-      ${s.extensions.length ? `<div class="section"><h4>${t("Extensions")}</h4>${rows(s.extensions.map((e) => [e, ""]))}</div>` : ""}
+      ${s.extensions.length ? `<div class="section"><h4>Extensions</h4>${rows(s.extensions.map((e) => [e, ""]))}</div>` : ""}
     </div>`;
   sheet.inert = false;
   $("[data-act=info]").setAttribute("aria-pressed", "true");
@@ -554,26 +561,25 @@ function closeInfo() {
 
 function openSettings() {
   if ($(".scrim")) return;
-  const version = "1.1.1";
+  const version = "1.1.2";
   const scrim = h(`
     <div class="scrim">
-      <div class="dialog" role="dialog" aria-label="${t("Settings")}">
-        <header><h3>${t("Settings")}</h3><button data-act="done">${t("Done")}</button></header>
+      <div class="dialog" role="dialog" aria-label="Settings">
+        <header><h3>Settings</h3><button data-act="done">Done</button></header>
         <div class="body">
           <div class="section"><div class="rows">
-            <label>${t("Language")} <select class="language"><option value="auto">${t("System")}</option><option value="en">English</option><option value="tr">Türkçe</option></select></label>
-            <label>${t("Dark Theme")} <input type="checkbox" class="switch" ${dark ? "checked" : ""} /></label>
+            <label>Dark Theme <input type="checkbox" class="switch" ${dark ? "checked" : ""} /></label>
           </div></div>
           <div class="section"><div class="rows">
-            <button data-act="clear" class="danger">${t("Clear Recent Models")}</button>
+            <button data-act="clear" class="danger">Clear Recent Models</button>
           </div></div>
           <div class="section"><div class="rows">
-            <button data-act="privacy">${t("Privacy Policy")}</button>
-            <button data-act="license">${t("License and credits")}</button>
-            <button data-act="support">${t("Support")}</button>
+            <button data-act="privacy">Privacy Policy</button>
+            <button data-act="license">License and credits</button>
+            <button data-act="support">Support</button>
           </div></div>
-          <p class="note">orbit ${version}. ${t("No account, ads or tracking. Models stay on this device.")}
-          ${t("Free for noncommercial use.")} PolyForm Noncommercial 1.0.0 · Open CASCADE (LGPL 2.1).</p>
+          <p class="note">orbit ${version}. No account, ads or tracking. Models stay on this device.
+          Free for noncommercial use. PolyForm Noncommercial 1.0.0 · Open CASCADE (LGPL 2.1).</p>
         </div>
       </div>
     </div>`);
@@ -585,7 +591,7 @@ function openSettings() {
     if (act === "license") openLink("https://orbit.cobanov.dev/license");
     if (act === "privacy") openLink("https://orbit.cobanov.dev/privacy");
     if (act === "support") openLink("https://orbit.cobanov.dev/support");
-    if (act === "clear" && confirm(t("Remove every model from Recent? The original files aren't touched."))) {
+    if (act === "clear" && confirm("Remove every model from Recent? The original files aren't touched.")) {
       await library.clear();
       renderHome();
       close();
@@ -596,12 +602,6 @@ function openSettings() {
     settings.write("darkTheme", dark ? "1" : "0");
     applyTheme();
   });
-  const language = $("select",scrim);
-  language.value = preference;
-  language.onchange = () => {
-    settings.write("language",language.value);
-    location.reload();
-  };
   document.body.append(scrim);
   $("[data-act=done]", scrim).focus();
 }
@@ -622,7 +622,7 @@ app.addEventListener("click", (e) => {
   if (act === "rotate") viewer.autoRotate = !viewer.autoRotate;
   if (act === "fit") viewer.resetView();
   if (act === "angle") menu(button, () => ["Front", "Back", "Right", "Left", "Top", "Bottom"].map(name => ({
-    label: t(name === "Back" ? "Rear" : name), run: () => viewer.setDirection(name),
+    label: name === "Back" ? "Rear" : name, run: () => viewer.setDirection(name),
   })), {align:"left"});
   if (act === "close-info") closeInfo();
   if (act === "more") moreMenu(button);
@@ -652,7 +652,7 @@ document.addEventListener("keydown", (e) => {
   if (key === "i") openInfo();
 });
 
-bindDrop(openFiles, () => toast(t("The file could not be read.")));
+bindDrop(openFiles, () => toast("The file could not be read."));
 
 // MARK: Start
 
@@ -667,7 +667,7 @@ window.orbitOpen = async entries => {
     if (!window.orbitFiles) return await openFiles(files);
     await show(files,{id:null,name:mainFile(files).name});
   } catch {
-    toast(t("The file could not be read."));
+    toast("The file could not be read.");
   }
 };
 window.orbitBack = () => {
@@ -702,5 +702,5 @@ if (incoming) {
     const main = files && mainFile(files);
     if (!main) throw Error();
     return show(files, { id, name: main.name.split("/").pop().replace(/\.[^.]+$/, "") });
-  }).catch(() => toast(t("The file could not be read.")));
+  }).catch(() => toast("The file could not be read."));
 }

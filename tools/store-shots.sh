@@ -7,12 +7,8 @@ OUT=${1:?out dir}
 ROOT=${0:A:h:h}
 APP=$ROOT/build/dd/Build/Products/Debug-iphonesimulator/Orbit.app
 RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2
-# For localized captures pass a folder per locale, e.g. SHOT_LOCALE=tr and an output path ending in /tr.
-case ${SHOT_LOCALE:-en-US} in
-  en-US) languages='(en)'; region=en_US ;;
-  tr) languages='(tr)'; region=tr_TR ;;
-  *) echo "SHOT_LOCALE must be en-US or tr" >&2; exit 2 ;;
-esac
+languages='(en)'
+region=en_US
 mkdir -p "$OUT"
 
 shoot() {  # device name, device type, file prefix

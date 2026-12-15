@@ -213,7 +213,6 @@ button[aria-pressed=true] { color: var(--tint); background: var(--hover); }
   max-width: min(520px, calc(100% - 32px)); }
 
 
-.language { font: inherit; color: inherit; background: var(--paper); border: 0; }
 @media (pointer: coarse), (max-width: 580px) {
   kbd { display: none; }
   .card .remove { opacity: 1; }

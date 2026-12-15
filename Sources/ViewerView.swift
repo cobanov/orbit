@@ -266,7 +266,7 @@ struct AnimationBar: View {
     }
 
     private static func label(_ speed: Double) -> String {
-        speed.formatted(.number.precision(.fractionLength(0...2))) + "×"
+        speed.formatted(.number.locale(Format.locale).precision(.fractionLength(0...2))) + "×"
     }
 }
 
@@ -395,11 +395,11 @@ struct InfoSheet: View {
                     if let copyright = stats.copyright { LabeledContent("Copyright", value: copyright) }
                 }
                 Section("Geometry") {
-                    LabeledContent("Triangles", value: stats.triangles.formatted())
-                    LabeledContent("Vertices", value: stats.vertices.formatted())
-                    LabeledContent("Meshes", value: stats.meshes.formatted())
-                    LabeledContent("Materials", value: stats.materials.formatted())
-                    LabeledContent("Textures", value: stats.textures.formatted())
+                    LabeledContent("Triangles", value: stats.triangles.formatted(.number.locale(Format.locale)))
+                    LabeledContent("Vertices", value: stats.vertices.formatted(.number.locale(Format.locale)))
+                    LabeledContent("Meshes", value: stats.meshes.formatted(.number.locale(Format.locale)))
+                    LabeledContent("Materials", value: stats.materials.formatted(.number.locale(Format.locale)))
+                    LabeledContent("Textures", value: stats.textures.formatted(.number.locale(Format.locale)))
                     LabeledContent("Dimensions", value: Format.dimensions(stats.size))
                 }
                 if !stats.clips.isEmpty || stats.skins > 0 || stats.morphTargets > 0 {
@@ -408,11 +408,11 @@ struct InfoSheet: View {
                             LabeledContent(clip.name, value: "\(Format.seconds(clip.duration)) s")
                         }
                         if stats.skins > 0 {
-                            LabeledContent("Skeletons", value: stats.skins.formatted())
-                            LabeledContent("Bones", value: stats.joints.formatted())
+                            LabeledContent("Skeletons", value: stats.skins.formatted(.number.locale(Format.locale)))
+                            LabeledContent("Bones", value: stats.joints.formatted(.number.locale(Format.locale)))
                         }
                         if stats.morphTargets > 0 {
-                            LabeledContent("Morph Targets", value: stats.morphTargets.formatted())
+                            LabeledContent("Morph Targets", value: stats.morphTargets.formatted(.number.locale(Format.locale)))
                         }
                     }
                 }
