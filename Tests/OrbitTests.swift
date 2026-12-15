@@ -213,7 +213,7 @@ struct LibraryTests {
 @MainActor
 @Test func bundledCameraHasLensAndTurntable() async throws {
     let viewer = ViewerModel()
-    await viewer.load(.sample)
+    await viewer.load(try #require(DemoModel.all.first { $0.name == "Camera" }).source)
     defer { viewer.stop() }
     #expect(Set(viewer.clips.map(\.name)) == ["Focus", "Spin"])
 }
@@ -221,7 +221,7 @@ struct LibraryTests {
 @MainActor
 @Test func turbineModesPreserveMaterialsAndCamera() async throws {
     let viewer = ViewerModel()
-    await viewer.load(.turbine)
+    await viewer.load(try #require(DemoModel.all.first { $0.name == "Turbine" }).source)
     defer { viewer.stop() }
     #expect(viewer.stats?.triangles == 71_884)
     let scene = try #require(viewer.view.scene)
@@ -255,4 +255,31 @@ struct LibraryTests {
     #expect(!Bundle.main.localizations.contains("tr"))
     #expect(String(localized: "Open Model") == "Open Model")
     #expect(Format.dimensions([1.5, 2, 3]).hasPrefix("1.5"))
+}
+
+@MainActor
+@Test func bundledGalleryIncludesModelsAndPreviews() async throws {
+    #expect(Set(DemoModel.all.map(\.file)).count == 8)
+    for demo in DemoModel.all {
+        #expect(FileManager.default.isReadableFile(atPath: demo.source.url.path))
+        #expect(FileManager.default.isReadableFile(atPath: DemoModel.directory.appendingPathComponent(demo.thumbnail).path))
+    }
+    let satellite = try #require(DemoModel.all.first { $0.name == "Satellite" })
+    let viewer = ViewerModel()
+    await viewer.load(satellite.source)
+    defer { viewer.stop() }
+    #expect(Set(viewer.clips.map(\.name)) == ["Deploy", "Track"])
+}
+
+@MainActor
+@Test func galleryTracksWindowSize() {
+    for (width, height, count) in [(1600, 1000, 4), (1366, 1024, 4), (1024, 768, 4),
+                                   (1024, 1366, 2), (768, 1024, 2), (393, 852, 2), (320, 700, 1)] {
+        let size = CGSize(width: width, height: height)
+        let layout = GalleryLayout(size: size, accessibility: false)
+        #expect(layout.columns == count)
+        #expect(layout.maxWidth <= 1160)
+        if width == 1024 && height == 1366 { #expect(layout.previewHeight < 192) }
+        #expect(GalleryLayout(size: size, accessibility: true).columns == 1)
+    }
 }

@@ -1,37 +1,22 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct CreatorLink: View {
-    enum Placement { case byline, about }
-    let placement: Placement
-    static let name = "Mert Cobanov"
-    private static let website = URL(string: "https://cobanov.dev/")!
+/// Use the window's available space, including in Split View and Stage Manager.
+struct GalleryLayout {
+    let columns: Int
+    let maxWidth: CGFloat
+    let previewHeight: CGFloat
+    let spacing: CGFloat
 
-    var body: some View {
-        Link(destination: Self.website) {
-            switch placement {
-            case .byline:
-                Text("by \(Self.name)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            case .about:
-                LabeledContent {
-                    HStack(spacing: 5) {
-                        Text(Self.name).fontWeight(.semibold)
-                        Image(systemName: "arrow.up.right")
-                            .font(.caption.weight(.semibold))
-                            .accessibilityHidden(true)
-                    }
-                    .foregroundStyle(.tint)
-                } label: {
-                    Text("Made by").foregroundStyle(Color.primary)
-                }
-            }
-        }
-        .accessibilityLabel("Made by \(Self.name)")
-        .accessibilityHint("Opens cobanov.dev")
+    init(size: CGSize, accessibility: Bool) {
+        let wide = size.width >= 840 && size.width > size.height
+        columns = accessibility || size.width < 340 ? 1 : wide ? 4 : 2
+        maxWidth = columns == 4 ? 1160 : columns == 2 ? 760 : 520
+        spacing = size.width >= 700 ? 16 : 12
+        let cardWidth = (min(size.width, maxWidth) - 40 - CGFloat(columns - 1) * spacing) / CGFloat(columns)
+        // Leave space for all four captions and the open panel on a tall tablet.
+        let heightLimit = columns == 2 && size.width >= 700 ? max(150, size.height * 0.14) : 212
+        previewHeight = min(212, heightLimit, max(112, cardWidth * 0.75))
     }
 }
 
@@ -41,25 +26,27 @@ struct HomeView: View {
     @Environment(Router.self) private var router
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private static func image(_ name: String) -> UIImage? {
-        Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "dist")
-            .flatMap { UIImage(contentsOfFile: $0.path) }
+        UIImage(contentsOfFile: DemoModel.directory.appendingPathComponent(name).path)
     }
 
-    private func sample(_ model: ModelSource, preview: String) -> some View {
-        Button { router.path.append(model) } label: {
+    private func sample(_ item: DemoModel, height: CGFloat) -> some View {
+        Button { router.path.append(item.source) } label: {
             VStack(spacing: 0) {
-                if let image = Self.image(preview) {
+                if let image = Self.image(item.thumbnail) {
                     Image(uiImage: image).resizable().scaledToFit()
-                        .frame(maxWidth: .infinity).frame(height: 154)
+                        .frame(maxWidth: .infinity).frame(height: height)
                         .background(Backdrop(dark: scheme == .dark))
                 }
-                HStack {
-                    Text(model.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                    Spacer(minLength: 2)
-                    Text("GLB").font(.caption.monospaced()).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.name).font(.subheadline.weight(.semibold))
+                    Text(item.detail).font(.caption.monospaced()).foregroundStyle(.secondary)
                 }
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
             }
             .background(Color(.secondarySystemGroupedBackground))
@@ -69,76 +56,90 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
+    private func libraryList(_ layout: GalleryLayout) -> some View {
+        List {
+            Section {
+                Button { router.picking = true } label: {
+                    VStack(spacing: 14) {
+                        if router.importing {
+                            ProgressView()
+                        } else {
+                            Label("Open Model", systemImage: "folder.badge.plus")
+                                .font(.headline).foregroundStyle(.black)
+                                .padding(.horizontal, 22).frame(minHeight: 48)
+                                .background(Backdrop.tile, in: .rect(cornerRadius: 10))
+                        }
+                        Text("Select one model and its textures together, or open a ZIP.")
+                            .font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                            .frame(maxWidth: 520)
+                            .padding(.horizontal, 20)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 26)
+                    .background {
+                        Canvas { context, size in
+                            var dots = Path()
+                            for x in stride(from: 4.0, to: size.width, by: 16) {
+                                for y in stride(from: 4.0, to: size.height, by: 16) {
+                                    dots.addEllipse(in: CGRect(x: x, y: y, width: 1.5, height: 1.5))
+                                }
+                            }
+                            context.fill(dots, with: .color(.secondary.opacity(0.25)))
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets())
+                .disabled(router.importing)
+            }
+            if !library.items.isEmpty {
+                Section("Recent") {
+                    ForEach(library.recent) { item in
+                        let source = library.source(item)
+                        NavigationLink(value: source) {
+                            ModelRow(title: item.name,
+                                     detail: "\(Format.bytes(item.size)) · \(Format.day(item.openedAt))",
+                                     thumbnail: library.thumbnail(for: source))
+                        }
+                        .swipeActions {
+                            Button("Delete", role: .destructive) { library.remove(item) }
+                        }
+                        .contextMenu {
+                            Button("Share File", systemImage: "square.and.arrow.up") { Share.present([source.url]) }
+                            Button("Delete", systemImage: "trash", role: .destructive) { library.remove(item) }
+                        }
+                    }
+                }
+            }
+            Section("Sample models") {
+                // List already recycles its rows. A nested lazy grid can lose visible cells on resize.
+                let items = DemoModel.all
+                Grid(horizontalSpacing: layout.spacing, verticalSpacing: layout.spacing) {
+                    ForEach(Array(stride(from: 0, to: items.count, by: layout.columns)), id: \.self) { start in
+                        GridRow(alignment: .top) {
+                            ForEach(items[start...].prefix(layout.columns)) { item in
+                                sample(item, height: layout.previewHeight)
+                            }
+                        }
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+        }
+        .scrollContentBackground(.hidden)
+    }
+
     var body: some View {
         @Bindable var router = router
         NavigationStack(path: $router.path) {
-            List {
-                Section {
-                    Button { router.picking = true } label: {
-                        VStack(spacing: 14) {
-                            if router.importing {
-                                ProgressView()
-                            } else {
-                                Label("Open Model", systemImage: "folder.badge.plus")
-                                    .font(.headline).foregroundStyle(.black)
-                                    .padding(.horizontal, 22).frame(minHeight: 48)
-                                    .background(Backdrop.tile, in: .rect(cornerRadius: 10))
-                            }
-                            Text("Select one model and its textures together, or open a ZIP.")
-                                .font(.subheadline).multilineTextAlignment(.center).foregroundStyle(.secondary)
-                                .frame(maxWidth: 320)
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 26)
-                        .background {
-                            Canvas { context, size in
-                                var dots = Path()
-                                for x in stride(from: 4.0, to: size.width, by: 16) {
-                                    for y in stride(from: 4.0, to: size.height, by: 16) {
-                                        dots.addEllipse(in: CGRect(x: x, y: y, width: 1.5, height: 1.5))
-                                    }
-                                }
-                                context.fill(dots, with: .color(.secondary.opacity(0.25)))
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets())
-                    .disabled(router.importing)
-                }
-
-                if !library.items.isEmpty {
-                    Section("Recent") {
-                        ForEach(library.recent) { item in
-                            let source = library.source(item)
-                            NavigationLink(value: source) {
-                                ModelRow(title: item.name,
-                                         detail: "\(Format.bytes(item.size)) · \(Format.day(item.openedAt))",
-                                         thumbnail: library.thumbnail(for: source))
-                            }
-                            .swipeActions {
-                                Button("Delete", role: .destructive) { library.remove(item) }
-                            }
-                            .contextMenu {
-                                Button("Share File", systemImage: "square.and.arrow.up") { Share.present([source.url]) }
-                                Button("Delete", systemImage: "trash", role: .destructive) { library.remove(item) }
-                            }
-                        }
-                    }
-                }
-
-                Section("Sample models") {
-                    HStack(spacing: 12) {
-                        sample(.turbine, preview: "turbine-thumb.webp")
-                        sample(.sample, preview: "camera-thumb.png")
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                }
+            GeometryReader { proxy in
+                let layout = GalleryLayout(size: proxy.size, accessibility: typeSize.isAccessibilitySize)
+                libraryList(layout)
+                    .frame(maxWidth: layout.maxWidth)
+                    .frame(maxWidth: .infinity)
             }
-            .scrollContentBackground(.hidden)
             .background(scheme == .dark ? Color(red: 0.055, green: 0.063, blue: 0.071) : Color(.systemGroupedBackground))
-            // Catalyst uses the native window title instead of the principal toolbar view.
-            .navigationTitle(Platform.isMac ? "Orbit by \(CreatorLink.name)" : "Orbit")
+            .navigationTitle("Orbit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -147,7 +148,6 @@ struct HomeView: View {
                             Image(uiImage: mark).resizable().frame(width: 30, height: 30).clipShape(.rect(cornerRadius: 7))
                         }
                         Text("Orbit").font(.title3.bold())
-                        CreatorLink(placement: .byline)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -189,7 +189,10 @@ struct HomeView: View {
             if args.contains("-settings") { router.showSettings = true }
             if let index = args.firstIndex(of: "-open"), index + 1 < args.count {
                 let value = args[index + 1]
-                if value == "sample" || value == "turbine" { router.path = [value == "sample" ? .sample : .turbine] } else { router.open(URL(fileURLWithPath: value), into: library) }
+                let name = value == "sample" ? "Camera" : value
+                if let item = DemoModel.all.first(where: { $0.name.lowercased() == name.lowercased() }) {
+                    router.path = [item.source]
+                } else { router.open(URL(fileURLWithPath: value), into: library) }
             }
         }
         #endif

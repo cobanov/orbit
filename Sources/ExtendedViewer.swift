@@ -36,7 +36,8 @@ struct USDPreview: UIViewControllerRepresentable {
 struct ExtendedViewer: UIViewRepresentable {
     let source: ModelSource
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
+    // A model opened on launch can create the web view before the window adopts Orbit's theme.
+    @AppStorage("darkTheme") private var darkTheme = true
 
     func makeCoordinator() -> LocalFiles { LocalFiles(source: source, dismiss: dismiss) }
     func makeUIView(context: Context) -> WKWebView {
@@ -48,7 +49,7 @@ struct ExtendedViewer: UIViewRepresentable {
         }
         let entries = handler.urls.enumerated().map { ["name": $0.element.lastPathComponent, "path": "imports/\($0.offset)"] }
         let json = String(decoding: (try? JSONEncoder().encode(entries)) ?? Data(), as: UTF8.self)
-        let script = "window.orbitFiles=\(json);window.orbitDark=\(scheme == .dark);"
+        let script = "window.orbitFiles=\(json);window.orbitDark=\(darkTheme);"
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: config)
         view.scrollView.isScrollEnabled = false

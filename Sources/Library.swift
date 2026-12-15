@@ -14,20 +14,33 @@ extension UTType {
     nonisolated static let selection = models + extras.compactMap { UTType(filenameExtension: $0) }
 }
 
-/// A file the viewer can show: a copy in the library, or the bundled sample.
+/// A local library file or a bundled sample.
 struct ModelSource: Hashable, Identifiable {
     var id: URL { url }
     let url: URL
     let name: String
     let libraryID: UUID?
     var companions: [String] = []
+}
 
-    static let turbine = ModelSource(
-        url: Bundle.main.url(forResource: "Turbine", withExtension: "glb", subdirectory: "dist") ?? URL(fileURLWithPath: "/"),
-        name: "Turbine", libraryID: nil)
-    static let sample = ModelSource(
-        url: Bundle.main.url(forResource: "Camera", withExtension: "glb") ?? URL(fileURLWithPath: "/"),
-        name: "Camera", libraryID: nil)
+/// The web and native galleries share a catalog and the same offline files.
+struct DemoModel: Decodable, Identifiable {
+    let name: String
+    let file: String
+    let thumbnail: String
+    let detail: String
+    var id: String { file }
+    static let directory = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("dist", isDirectory: true)
+    var source: ModelSource {
+        ModelSource(url: Self.directory.appendingPathComponent(file), name: name, libraryID: nil)
+    }
+
+    static let all: [DemoModel] = {
+        guard let url = Bundle.main.url(forResource: "samples", withExtension: "json", subdirectory: "dist"),
+              let data = try? Data(contentsOf: url),
+              let items = try? JSONDecoder().decode([DemoModel].self, from: data) else { return [] }
+        return items
+    }()
 }
 
 struct ModelItem: Codable, Identifiable, Hashable {
