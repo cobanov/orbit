@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct HomeView: View {
+    @State private var showingAR = false
     @Environment(Library.self) private var library
     @Environment(Router.self) private var router
 
@@ -21,7 +22,7 @@ struct HomeView: View {
                                 Text("Open Model")
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(Color.primary)
-                                Text(Platform.isMac ? ".glb, .gltf, .obj or .stl file" : ".glb, .gltf, .obj or .stl from Files")
+                                Text("GLB, glTF, OBJ + MTL, STL, USDZ, 3MF, PLY, FBX, STEP, IGES, ZIP")
                                     .font(.subheadline)
                                     .foregroundStyle(Color.secondary)
                             }
@@ -55,15 +56,13 @@ struct HomeView: View {
 
                 Section {
                     NavigationLink(value: ModelSource.sample) {
-                        ModelRow(title: "Robot", detail: "Sample · 3 animations",
+                        ModelRow(title: "Camera", detail: String(localized: "Sample · 2 animations"),
                                  thumbnail: library.thumbnail(for: .sample))
                     }
                 } header: {
                     Text("Sample")
                 } footer: {
-                    Text(Platform.isMac
-                         ? "Drop a .glb, .gltf, .obj or .stl file on this window, or open one with orbit from the Finder."
-                         : "Share a .glb, .gltf, .obj or .stl file to orbit from Files, Mail, AirDrop or any app, and it opens here.")
+                    Text("Select one model and its textures together, or open a ZIP.")
                 }
             }
             .navigationTitle("orbit")
@@ -73,11 +72,27 @@ struct HomeView: View {
                 }
             }
             .navigationDestination(for: ModelSource.self) { source in
-                ViewerView(source: source)
+                let ext = source.url.pathExtension.lowercased()
+                if !source.companions.isEmpty || !["glb","gltf","stl","obj"].contains(ext) {
+                    ExtendedViewer(source: source)
+                        .toolbar(.hidden, for: .navigationBar)
+                        .overlay(alignment: .bottom) {
+                            #if !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
+                            if ext == "usdz", USDPreview.supported {
+                                Button("View in AR", systemImage: "arkit") { showingAR = true }
+                                    .buttonStyle(.borderedProminent).padding(.bottom, 16)
+                            }
+                            #endif
+                        }
+                        .sheet(isPresented: $showingAR) { USDPreview(url: source.url) }
+                        .onAppear { library.touch(source) }
+                } else {
+                    ViewerView(source: source)
+                }
             }
         }
         .onDrop(of: UTType.models, isTargeted: nil) { router.open(dropped: $0, into: library) }
-        .fileImporter(isPresented: $router.picking, allowedContentTypes: UTType.models) { result in
+        .fileImporter(isPresented: $router.picking, allowedContentTypes: UTType.selection, allowsMultipleSelection: true) { result in
             switch result {
             case .success(let url): router.open(url, into: library)
             case .failure(let error): router.error = error.localizedDescription
@@ -139,8 +154,8 @@ enum Format {
 
     static func day(_ date: Date) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "Today" }
-        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.isDateInToday(date) { return String(localized: "Today") }
+        if calendar.isDateInYesterday(date) { return String(localized: "Yesterday") }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
                                            to: calendar.startOfDay(for: .now)).day ?? 0
         if days < 7 { return date.formatted(.dateTime.weekday(.wide)) }

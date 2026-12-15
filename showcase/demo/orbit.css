@@ -1,4 +1,5 @@
-.orbit-demo .ss-stage {
+.orbit-demo {
+.ss-stage {
   overflow:hidden;
   background:linear-gradient(130deg,#fff4e9,#f7e2d6 67%,#f2c5ae);
 }
@@ -9,24 +10,32 @@
 .orbit-window .ss-window__body {background:linear-gradient(#fbfbfc,#e5e6eb)}
 .workbench {width:402px;height:356px;position:relative}
 .model {position:absolute;inset:0 0 54px;overflow:hidden}
-.model[data-loaded=false] {background:url(/img/robot-poster.png) center/auto 100% no-repeat}
-.model[data-loaded=false] canvas {visibility:hidden}
-.model canvas {position:relative;width:100%;height:100%;cursor:grab;touch-action:pan-y!important}
+.model[data-loaded=false] {background:url(/img/camera-poster.png) center/auto 100% no-repeat}
+.model[data-loaded=false] canvas {opacity:0}
+.model canvas {transition:opacity .28s;position:relative;width:100%;height:100%;cursor:grab;touch-action:pan-y!important}
 .model canvas:active {cursor:grabbing}
 .model canvas:focus-visible {outline-offset:-4px}
 .tools,.clips {display:flex;align-items:center}
 .clips {position:absolute;background:#fffe;border-radius:32px;box-shadow:0 2px 7px #19110e13,0 7px 24px #3d1c1512}
 .tools {gap:4px}
-.clips {bottom:16px;left:50%;transform:translateX(-50%);padding:5px;gap:2px}
-:is(.tools,.clips) button {font:600 14px/1.3 system-ui;letter-spacing:-.02em;display:grid;place-items:center;height:34px;min-width:35px;color:#363638;background:transparent;border:0;border-radius:24px;cursor:pointer;padding:0 12px}
+.clips {bottom:12px;left:50%;transform:translateX(-50%);padding:12px;gap:2px}
+:is(.tools,.clips) button {font:600 14px/1.3 system-ui;letter-spacing:-.02em;display:grid;place-items:center;height:34px;min-width:36px;color:#363638;background:transparent;border:0;border-radius:24px;cursor:pointer;padding:0 12px}
 :is(.tools,.clips) button:has(svg){padding:0}
 :is(.tools,.clips) button:hover {background:#f5f3f2}
 :is(.tools,.clips) button[aria-pressed=true] {color:#ae3506;background:#ffe9df}
-:is(.tools,.clips) svg {width:17px;height:17px;stroke-width:2}
+:is(.tools,.clips) svg {width:18px;height:18px;stroke-width:2}
 .clips button:first-child {background:#f6f6f7}
 .clips svg {fill:currentColor;color:#c2410c}
 .orbit-phone {position:absolute;top:88px;right:30px;box-shadow:var(--ss-shadow-satellite),0 28px 48px -15px #46230e66}
 .orbit-phone .ss-phone__content {background:#2a2a2a}
-.phone-view {height:100%;background:url(/img/robot-dark.jpg) center -49px/100% auto no-repeat}
-.orbit-demo [data-layout=compact] .orbit-window {top:16px;left:16px;width:326px;height:420px}
-.orbit-demo [data-layout=compact] .workbench {width:326px;height:278px}
+.phone-view {height:100%;background:url(/img/camera-dark.jpg) center top/100% auto no-repeat}
+[data-layout=compact] .orbit-window {top:16px;left:16px;width:326px;height:420px}
+[data-layout=compact] .workbench {width:326px;height:278px}
+
+button svg {grid-area:1/1;transition:opacity .16s ease}
+button svg[aria-hidden=true] {opacity:0}
+.tools button[data-hover],.clips button[data-hover]{background:#ffe6d7}
+.clips,.tools {animation:reveal .3s ease-out}
+@media(prefers-reduced-motion:reduce){.clips,.tools{animation:none}.model canvas{transition:none}}
+}
+@keyframes reveal {from{opacity:0}to{opacity:1}}

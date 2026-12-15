@@ -47,62 +47,35 @@ if MAC:
 PLATFORM = "MAC_OS" if MAC else "IOS"
 KEYCHAIN = Path("~/Library/Keychains/cobanov-signing.keychain-db").expanduser()
 BUCKETMARK = "6787063089"  # whose review contact is copied
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SITE = "https://orbit.cobanov.dev"
 
 TEXT = {
     "en-US": {
         "name": "orbit: 3D Model Viewer",
-        "subtitle": "GLB & glTF, with animations",
-        "keywords": "obj,stl,glb,gltf,animation,rigged,skeleton,blender,mesh,wireframe,preview,inspect,character,asset",
-        "promo": "Open a .glb, .gltf, .obj or .stl file and turn it in soft studio light. Rigged models play their animations, "
-                 "one clip or several in turn, with speed and loop controls.",
-        "description": f"""orbit is a clean, simple viewer for 3D models on iPhone and iPad. Open a .glb, .gltf, .obj or .stl file from Files, Mail, AirDrop or any app's share button, and it appears in soft studio light with a gentle shadow, ready to turn in your hand.
+        "subtitle": "Meshes, scans and animations",
+        "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,animation,blender,wireframe,cad,inspect,mesh",
+        "promo": "Inspect a 3D model in studio light, turn on wireframe or play its animations. Models open locally on your device.",
+        "description": f"""Open 3D models from Files, Mail or AirDrop. Select a model with its textures or open a ZIP to keep folders together.
 
-• Turn it in your hand: drag to orbit, pinch to zoom, two fingers to move, double-tap to reset.
-• Animations: rigged and animated models play their clips. Pick one, or several to play in turn, scrub through them, change the speed, loop them.
-• See how it's made: triangles, vertices, materials, textures, bones, clips and the glTF extensions it uses, plus wireframe and skeleton views.
-• Snapshot: save or share a picture of the view, or share the file itself.
-• Recent files: every model you open stays a tap away.
-• Light and dark: a soft studio backdrop in either theme.
-• A sample robot with three animations to try right away.
+Try the included camera. Play Focus to extend the lens, switch to Spin to turn it around, or pause and inspect the mesh. Drag to orbit, pinch to zoom and double-tap to reset the view.
 
-Private by design: no account, no ads, no tracking. Your files never leave your device.
+Orbit 1.1 previews GLB, glTF, OBJ with MTL, STL, USDZ, 3MF, PLY, compatible FBX, STEP and IGES files. CAD surfaces are converted to triangles for viewing. On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.
 
-Supported files
-• glTF 2.0 (.glb and self-contained .gltf). Export a GLB to keep textures and animations together.
-• Wavefront OBJ geometry (triangles and convex polygon faces, without external MTL files or textures).
-• Binary and text STL, interpreted as millimeters with Z up.
+Your files stay on this device. Clear recent models in Settings. No sign-in, ads or purchases.
 
-orbit is open source under the MIT license.
-
-Privacy Policy: {SITE}/privacy""",
+For noncommercial use under PolyForm Noncommercial 1.0.0.
+License and credits at {SITE}/license
+Privacy policy at {SITE}/privacy""",
     },
 }
-
-# The Mac page says the same in Mac terms: click, scroll, Finder, drag and drop.
 MAC_TEXT = {locale: t | {"description": t["description"]
-    .replace("on iPhone and iPad. Open a .glb, .gltf, .obj or .stl file from Files, Mail, AirDrop or any app's share button,",
-             "on the Mac. Open a .glb, .gltf, .obj or .stl file from the Finder, or drop one on the window,")
-    .replace("ready to turn in your hand.", "ready to turn.")
-    .replace("• Turn it in your hand: drag to orbit, pinch to zoom, two fingers to move, double-tap to reset.",
-             "• Turn it: drag to orbit, scroll or pinch to zoom, Option-drag to move, double-click to reset.")
-    .replace("loop them.", "loop them. Space plays and pauses.")
-    .replace("stays a tap away.", "stays a click away.")
-    .replace("Your files never leave your device.", "Your files never leave your Mac. The same app runs on iPhone and iPad.")}
+    .replace("Files, Mail or AirDrop", "Finder, Mail or AirDrop")
+    .replace("pinch to zoom and double-tap", "scroll to zoom and double-click")
+    .replace(" On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.", "")}
     for locale, t in TEXT.items()}
-REVIEW_NOTES = f"""orbit is a viewer for 3D model files (.glb, self-contained .gltf, OBJ geometry and STL). It has no account, no sign-in, no in-app purchase and makes no network requests.
-
-To try it without your own files: on the home screen, tap "Robot" under Sample. It opens playing an animation; use the bar at the bottom to switch clips (Idle, Walk, Wave), scrub, change the speed and loop. Drag to orbit, pinch to zoom, drag with two fingers to move, double-tap to reset. The (i) button shows file and geometry details; the ⋯ menu has Reset View, Auto-Rotate, Wireframe, Show Skeleton, Snapshot and Share File.
-
-To open your own file: tap Open Model and pick a .glb, .gltf, .obj or .stl in Files, or share one to orbit from another app. Public sample files: https://github.com/KhronosGroup/glTF-Sample-Assets (for example Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb).
-
-The sample robot was made by the developer. glTF models are loaded with the open-source GLTFKit2 library (MIT License). Support: {SITE}/support"""
-
-MAC_REVIEW_NOTES = f"""orbit is a viewer for 3D model files (.glb, self-contained .gltf, OBJ geometry and STL). It has no account, no sign-in, no in-app purchase and makes no network requests. The Mac app is the iPhone and iPad app built with Mac Catalyst.
-To try it without your own files: in the window, click "Robot" under Sample. It opens playing an animation; use the bar at the bottom to pick clips (Idle, Walk, Wave; several can play in turn), scrub, change the speed and loop; Space plays and pauses. Drag to orbit, scroll or pinch to zoom, Option-drag to move, double-click to reset. The (i) button shows file and geometry details; the ⋯ menu has Reset View, Auto-Rotate, Wireframe, Show Skeleton, Snapshot and Share File.
-To open your own file: File > Open… (⌘O), drop a .glb, .gltf, .obj or .stl on the window, or open one with orbit from the Finder. Public sample files: https://github.com/KhronosGroup/glTF-Sample-Assets (for example Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb).
-The sample robot was made by the developer. glTF models are loaded with the open-source GLTFKit2 library (MIT License). Support: {SITE}/support"""
+REVIEW_NOTES = f"""No account, ads or purchases. Open Camera under Sample to play Focus and Spin. Drag to rotate, select a clip or scrub the timeline. Use Open Model for local files, including USDZ, 3MF, ZIP or OBJ and textures. The developer created the sample. The local viewer bundles its own resources. No models are uploaded. License and library notices at {SITE}/license."""
+MAC_REVIEW_NOTES = REVIEW_NOTES + " On Mac Catalyst, use File > Open or drag a model onto the window."
 AGE = dict.fromkeys(("alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons",
                      "medicalOrTreatmentInformation", "profanityOrCrudeHumor", "sexualContentGraphicAndNudity",
                      "sexualContentOrNudity", "horrorOrFearThemes", "matureOrSuggestiveThemes", "violenceCartoonOrFantasy",
@@ -205,6 +178,8 @@ def version(app):
     found = api("GET", f"/v1/apps/{app}/appStoreVersions?filter[platform]={PLATFORM}"
                        "&filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED,METADATA_REJECTED")["data"]
     if found:
+        if found[0]["attributes"]["versionString"] != VERSION:
+            raise SystemExit("A different App Store version is being prepared. Leaving it unchanged.")
         return found[0]
     v = api("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions", "attributes": {
         "platform": PLATFORM, "versionString": VERSION}, "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]
@@ -238,6 +213,7 @@ def listing(app):
         upsert_locale(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations", "appStoreVersionLocalizations",
                       "appStoreVersions", v["id"], locale,
                       {"description": t["description"], "keywords": t["keywords"], "promotionalText": t["promo"],
+                       "whatsNew": "Open textured OBJ and ZIP files, view scans, print meshes and CAD surfaces, try the animated camera and use Orbit in Turkish.",
                        "supportUrl": f"{SITE}/support", "marketingUrl": SITE})
         print(f"{locale}: name, subtitle, description, keywords, links")
     patch("appInfos", info["id"], rels={

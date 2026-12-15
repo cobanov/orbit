@@ -17,7 +17,7 @@ struct ViewerView: View {
             case .loading(let fraction):
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text(fraction > 0.01 ? "Loading \(Int(fraction * 100))%" : "Loading")
+                    Text(String(localized: "Loading") + (fraction > 0.01 ? " \(Int(fraction * 100))%" : ""))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -440,7 +440,9 @@ struct SettingsView: View {
                     LabeledContent("Version", value: version)
                     Link("Privacy Policy", destination: URL(string: "https://orbit.cobanov.dev/privacy")!)
                     Link("Support", destination: URL(string: "https://orbit.cobanov.dev/support")!)
-                    Text("glTF loading by GLTFKit2 (MIT License).")
+                    Link("License and credits", destination: URL(string: "https://orbit.cobanov.dev/license")!)
+                    Text("Free for noncommercial use.")
+                    Text("PolyForm Noncommercial 1.0.0 · GLTFKit2 (MIT) · Open CASCADE (LGPL 2.1)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

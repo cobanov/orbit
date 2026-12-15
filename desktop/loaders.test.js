@@ -24,3 +24,42 @@ test("text and binary STL", async () => {
   binary.setFloat32(124, 1, true);
   for (const file of [text, binary.buffer]) assert.equal((await open("shape.stl", file)).stats.triangles, 1);
 });
+
+import { zipSync, strToU8 } from "fflate";
+import { localFile, unpack } from "./src/formats.js";
+
+test("OBJ resolves material library relative to the model inside ZIP", async () => {
+  const zip = zipSync({
+    "models/chair.obj": strToU8("mtllib ../paint/red.mtl\n" + verts + "usemtl paint\nf 1 2 3"),
+    "paint/red.mtl": strToU8("newmtl paint\nKd 1 0 0"),
+    "other/red.mtl": strToU8("newmtl paint\nKd 0 0 1"),
+  });
+  const model = await open("chair.zip",zip);
+  assert.equal(model.stats.triangles,1);
+  assert.equal(model.root.children[0].material.color.getHex(),0xff0000);
+});
+
+test("untrusted ZIP paths, nested archives and duplicates are rejected", async () => {
+  const body = strToU8(verts + "f 1 2 3");
+  for (const name of ["../x.obj", "/x.obj", "C:\\models\\x.obj"]) {
+    assert.throws(()=>unpack(zipSync({[name]:body})),/Unsafe/);
+  }
+  assert.throws(()=>unpack(zipSync({"chair.obj":body, "Chair.OBJ":body})),/Duplicate/);
+  await assert.rejects(open("nested.zip", zipSync({"inner.zip":zipSync({"x.obj":body})})),LoadError);
+});
+
+test("ambiguous texture basenames never pick a random file", () => {
+  const files = [{name:"one/body.png"},{name:"two/body.png"}];
+  assert.equal(localFile(files,"BODY.png"),undefined);
+  assert.equal(localFile(files,"two\\body.png"),files[1]);
+});
+
+test("PLY point clouds and indexed meshes", async () => {
+  const header = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n";
+  const body = "end_header\n0 0 0\n1 0 0\n0 1 0\n";
+  const cloud = await open("scan.ply", header + body);
+  assert.equal(cloud.root.isPoints,true);
+  assert.equal(cloud.stats.vertices,3);
+  const mesh = await open("mesh.ply", header+"element face 1\nproperty list uchar int vertex_indices\n"+body+"3 0 1 2\n");
+  assert.equal(mesh.stats.triangles,1);
+});

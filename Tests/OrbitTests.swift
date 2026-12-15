@@ -36,6 +36,27 @@ struct LibraryTests {
         #expect(FileManager.default.fileExists(atPath: original.path))
     }
 
+    @Test func companionFilesPersistAndDeleteTogether() async throws {
+        let obj = try write("mtllib mug.mtl", to: "in/mug.obj")
+        let mtl = try write("newmtl glaze", to: "in/mug.mtl")
+        let item = try await library.importFile(obj, companions: [mtl])
+        let reopened = Library(root: base.appendingPathComponent("Models"), thumbnails: base.appendingPathComponent("Thumbnails"))
+        let source = reopened.source(try #require(reopened.recent.first))
+        #expect(source.companions == ["mug.mtl"])
+        let copy = source.url.deletingLastPathComponent().appendingPathComponent("mug.mtl")
+        #expect(try String(contentsOf: copy, encoding: .utf8) == "newmtl glaze")
+        reopened.remove(item)
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
+        #expect(FileManager.default.fileExists(atPath: mtl.path))
+    }
+
+    @Test func secondModelDoesNotBecomeATexture() async throws {
+        let a = try write("model", to: "in/first.obj")
+        let b = try write("model", to: "in/second.obj")
+        await #expect(throws: ImportError.self) { try await library.importFile(a, companions: [b]) }
+        #expect(library.items.isEmpty)
+    }
+
     @Test func aGltfWithSeparateFilesIsRefused() async throws {
         let gltf = try write(#"{"asset":{"version":"2.0"},"buffers":[{"uri":"scene.bin","byteLength":4}]}"#,
                              to: "sketchfab/scene.gltf")
@@ -77,7 +98,7 @@ struct LibraryTests {
 @MainActor
 @Test func chosenClipsPlayInFileOrder() async throws {
     let viewer = ViewerModel()
-    await viewer.load(.sample)
+    await viewer.load(ModelSource(url: try #require(Bundle.main.url(forResource: "Robot", withExtension: "glb")), name: "Robot", libraryID: nil))
     defer { viewer.stop() }
     try #require(viewer.clips.count == 3)
     #expect(viewer.queue == [0])
@@ -185,4 +206,13 @@ struct LibraryTests {
         let data = Data(("v 0 0 0\nv 1 0 0\nv 0 1 0\n" + suffix).utf8)
         #expect(throws: LoadError.self) { try OBJLoader.parse(data) }
     }
+}
+
+
+@MainActor
+@Test func bundledCameraHasLensAndTurntable() async throws {
+    let viewer = ViewerModel()
+    await viewer.load(.sample)
+    defer { viewer.stop() }
+    #expect(Set(viewer.clips.map(\.name)) == ["Focus", "Spin"])
 }

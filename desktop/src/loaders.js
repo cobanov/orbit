@@ -2,16 +2,23 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
-export const MODEL_EXTENSIONS = ["glb", "gltf", "obj", "stl"];
-export const ACCEPT = ".glb,.gltf,.obj,.stl,.bin,.png,.jpg,.jpeg,.webp,.ktx2";
+export const MODEL_EXTENSIONS = ["glb", "gltf", "obj", "stl", "zip", "usdz", "3mf", "ply", "fbx", "step", "stp", "iges", "igs"];
+export const ACCEPT = [...MODEL_EXTENSIONS,"mtl","bin","png","jpg","jpeg","webp","ktx2","bmp"].map(x=>"."+x).join(",");
 
 export const extensionOf = (name) => (name.split(".").pop() || "").toLowerCase();
-const baseName = (path) => decodeURIComponent(path.split(/[\\/]/).pop() || path).toLowerCase();
-
+const baseName = path => path.split(/[\\/]/).pop() || path;
+const relativeKey = path => {
+  const parts = [];
+  for (const item of path.toLowerCase().split(/[\\/]/)) {
+    if (item === "..") parts.pop();
+    else if (item && item !== ".") parts.push(item);
+  }
+  return parts.join("/");
+};
 /** A file to read: a name (maybe with folders, as in "scene/textures/a.png") and its bytes. */
 export function mainFile(files) {
   return files.find((f) => MODEL_EXTENSIONS.includes(extensionOf(f.name)));
@@ -35,56 +42,43 @@ export class LoadError extends Error {}
  */
 export async function loadModel(files, renderer, onProgress = () => {}) {
   const main = mainFile(files);
-  if (!main) throw new LoadError("orbit opens .glb, .gltf, .obj and .stl files.");
+  if (!main) throw new LoadError("Choose a supported model file or ZIP.");
   const ext = extensionOf(main.name);
   const buffer = await main.blob.arrayBuffer();
   onProgress(0.3);
-  if (ext === "obj") return loadOBJ(main, buffer);
   if (ext === "stl") return loadSTL(main, buffer);
-  return loadGLTF(main, buffer, files, renderer, onProgress);
-}
-
-// Geometry only. Ignore material libraries and external paths.
-function loadOBJ(main, buffer) {
-  const root = new OBJLoader().parse(new TextDecoder().decode(buffer));
-  for (const mesh of [...root.children]) {
-    if (!mesh.isMesh) {
-      root.remove(mesh);
-      continue;
+  if (ext === "glb" || ext === "gltf") return loadGLTF(main, buffer, files, renderer, onProgress);
+  try {
+    const {extendedModel,unpack} = await import("./formats.js");
+    if (ext === "zip") {
+      const entries = unpack(buffer).filter(f => extensionOf(f.name) !== "zip");
+      const model = mainFile(entries);
+      if (!model) throw Error("No supported model in this ZIP.");
+      return await loadModel(entries,renderer,onProgress);
     }
-    const positions = mesh.geometry.getAttribute("position");
-    if (!positions || !positions.array.every(n => Number.isFinite(n) && Math.abs(n) <= 1e9)) {
-      throw new LoadError("This OBJ has an invalid vertex or face.");
-    }
-    mesh.geometry.computeVertexNormals();
-    mesh.material = new THREE.MeshStandardMaterial({ color: 0xc7c7c7, roughness: 0.5, side: THREE.DoubleSide });
-  }
-  const counts = countGeometry(root);
-  if (!counts.triangles) throw new LoadError("This OBJ has no polygon faces to show.");
-  const stats = {
-    fileName: main.name.split(/[\\/]/).pop(), fileSize: main.blob.size, format: "OBJ",
-    version: null, generator: null, copyright: null, meshes: root.children.length,
-    materials: 0, textures: 0, skins: 0, joints: 0, morphTargets: 0, extensions: [], ...counts,
-  };
-  return { root, clips: [], stats };
+    return await extendedModel(main,buffer,files);
+  } catch (error) { throw new LoadError(error?.message || "The file could not be read."); }
 }
 
 async function loadGLTF(main, buffer, files, renderer, onProgress) {
   // A .gltf may point to a .bin and images: serve them from the files opened with it, found by name.
-  const byName = new Map();
+  const byName = new Map(), byPath = new Map();
+  const folder = main.name.slice(0,-baseName(main.name).length);
   const urls = [];
   for (const f of files) {
     if (f === main) continue;
     const url = URL.createObjectURL(f.blob);
     urls.push(url);
-    byName.set(f.name.toLowerCase().replace(/\\/g, "/"), url);
-    byName.set(baseName(f.name), url);
+    byPath.set(relativeKey(f.name),url);
+    const key = baseName(f.name).toLowerCase();
+    byName.set(key, byName.has(key) ? null : url);
   }
   const missing = new Set();
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((url) => {
     if (/^(data|blob):/.test(url)) return url;
-    const found = byName.get(decodeURIComponent(url).toLowerCase().replace(/^\.\//, "")) ?? byName.get(baseName(url));
+    const key = relativeKey(folder + decodeURIComponent(url));
+    const found = byPath.get(key) ?? byName.get(baseName(key));
     if (!found) {
       missing.add(baseName(url));
       throw new LoadError("Open the model together with its local files.");

@@ -25,6 +25,27 @@ async function readOpened(path) {
       }
     } catch { /* not JSON: the loader says so */ }
   }
+  if (/\.obj$/i.test(name)) {
+    const sidecar = async pathName => {
+      const rel = pathName.trim().replaceAll("\\", "/");
+      if (/^(\/|[a-z]+:)/i.test(rel) || rel.split("/").includes("..") || files.length > 256) return;
+      if (files.some(f => f.name === rel)) return;
+      try {
+        const blob = new Blob([await read(join(dirOf(path),rel))]);
+        files.push({name:rel,blob});
+        return blob;
+      } catch { /* A standalone OBJ can still be shown without materials. */ }
+    };
+    for (const [,lib] of new TextDecoder().decode(bytes).matchAll(/^\s*mtllib[ \t]+(.+\.mtl)\s*$/gmi)) {
+      const mtl = await sidecar(lib);
+      if (!mtl) continue;
+      const folder = lib.replace(/[^\\/]+$/,"");
+      for (const [,map] of (await mtl.text()).matchAll(/^\s*(?:map_\w+|bump|norm)[ \t]+(.+)$/gmi)) {
+        const path = map.replace(/-(?:s|o)\s+[-.\d]+\s+[-.\d]+\s+[-.\d]+\s+|-bm\s+[-.\d]+\s+/g,"");
+        if (/\.(png|jpe?g|bmp|webp)$/i.test(path.trim())) await sidecar(folder + path);
+      }
+    }
+  }
   return files;
 }
 
@@ -44,6 +65,16 @@ export async function listenForOpenedFiles(open) {
 }
 
 export async function saveImage(blob, suggested) {
+  if (window.OrbitAndroid || window.orbitFiles) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const data = reader.result.split(",")[1];
+      if (window.OrbitAndroid) window.OrbitAndroid.save(data);
+      else window.webkit.messageHandlers.snapshot.postMessage(data);
+    };
+    reader.readAsDataURL(blob);
+    return;
+  }
   if (isTauri) {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const { writeFile } = await import("@tauri-apps/plugin-fs");
@@ -63,6 +94,7 @@ export async function openLink(url) {
     const { openUrl } = await import("@tauri-apps/plugin-opener");
     await openUrl(url);
   } else {
-    window.open(url, "_blank", "noopener");
+    if (window.OrbitAndroid) window.location.assign(url);
+    else window.open(url, "_blank", "noopener");
   }
 }

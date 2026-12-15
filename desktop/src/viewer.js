@@ -26,6 +26,10 @@ export class Viewer extends EventTarget {
     this.scene = new THREE.Scene();
     this.scene.environment = studioEnvironment(this.renderer);
     this.scene.environmentIntensity = 1.1;
+    // Phong materials from MTL and FBX do not get the PBR environment. Also
+    // provide a diffuse fill when WebGL cannot filter the floating-point sky.
+    this.fill = new THREE.HemisphereLight(0xfffaf5, 0xbac1cf, 0);
+    this.scene.add(this.fill);
 
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 1000);
     this.controls = new OrbitControls(this.camera, canvas);
@@ -77,6 +81,7 @@ export class Viewer extends EventTarget {
     this.clear();
     const { root, clips, stats } = await loadModel(files, this.renderer, onProgress);
     this.stats = stats;
+    this.fill.intensity = ["OBJ","FBX"].includes(stats.format) ? 2.4 : window.orbitFiles ? 1.5 : 0;
     root.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = true;
@@ -129,6 +134,7 @@ export class Viewer extends EventTarget {
     this.queue = [];
     this.playing = false;
     this._wireframe = false;
+    this.floor.visible = true;
     this.stats = null;
   }
 

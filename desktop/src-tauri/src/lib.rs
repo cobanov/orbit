@@ -8,8 +8,8 @@ use std::sync::Mutex;
 use tauri::{Emitter, Manager, State};
 
 /// What the viewer may read: model files and the buffers and images a .gltf uses.
-const READABLE: &[&str] = &["glb", "gltf", "obj", "stl", "bin", "png", "jpg", "jpeg", "webp", "ktx2"];
-const MODELS: &[&str] = &["glb", "gltf", "obj", "stl"];
+const READABLE: &[&str] = &["glb", "gltf", "obj", "stl", "usdz", "3mf", "ply", "fbx", "step", "stp", "iges", "igs", "zip", "mtl", "bmp", "bin", "png", "jpg", "jpeg", "webp", "ktx2"];
+const MODELS: &[&str] = &["glb", "gltf", "obj", "stl", "usdz", "3mf", "ply", "fbx", "step", "stp", "iges", "igs", "zip"];
 
 /// Folders of files the user opened with orbit. Only files in these folders can be read.
 #[derive(Default)]

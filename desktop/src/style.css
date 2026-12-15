@@ -181,3 +181,10 @@ svg.icon.fill { fill: currentColor; stroke: none; }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 70; padding: 10px 16px; border-radius: 12px;
   max-width: min(520px, calc(100% - 32px)); }
+
+.open .plus { flex-shrink: 0; }
+.language { font: inherit; color: inherit; background: var(--paper); border: 0; }
+@media (pointer: coarse), (max-width: 580px) {
+  kbd { display: none; }
+  .open { gap: 12px; padding: 16px; }
+}

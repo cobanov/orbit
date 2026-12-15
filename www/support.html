@@ -23,12 +23,19 @@
       <h2>Which files open?</h2>
       <p>glTF 2.0 models (.glb, and .gltf files that hold everything in one file) and STL files, binary or text. STL
         has no units or "up": orbit reads it in millimeters with Z up, the 3D-printing convention.</p>
-      <p>Wavefront OBJ opens as a clay model. Use triangle or convex polygon faces. External .mtl files and
-        textures are ignored. Export a GLB to keep materials and textures together.</p>
-      <p>On iPhone, iPad and Mac, a .gltf that keeps its data in separate files (a .bin and images next to it) can't
-        be opened on its own; open the .glb version instead. On Windows and in the browser it opens when the files
-        are beside it: double-click the .gltf, select them all, or drop the whole folder. The Windows and browser
-        versions also open models compressed with Draco, meshopt or KTX2.</p>
+      <p>In the browser, select an OBJ with its MTL and images, or a glTF with its .bin and images. Keep
+        folders together in one ZIP for nested textures. The first supported model in the ZIP opens.
+        Orbit reads up to 2,048 entries, 160 MiB per entry and 256 MiB in total after decompression.</p>
+      <p>The web viewer also previews 3MF meshes, PLY scans, USDZ, compatible FBX files, STEP (.step, .stp)
+        and IGES (.iges, .igs). CAD files are triangulated locally. Print settings, exact CAD editing and
+        some proprietary materials and animation rigs are outside the preview.</p>
+      <p>Orbit 1.1 on Windows and Android supports the same formats as the web viewer. All three can open
+        Draco, meshopt and KTX2 assets. Use a self-contained GLB for the widest compatibility.</p>
+
+      <h2>How do I install the Android app?</h2>
+      <p>Download the signed <a href="https://github.com/cobanov/orbit/releases/latest/download/orbit-android.apk">APK</a>
+        from the official GitHub release. Orbit needs Android 10 or later and a WebView that supports WebGL 2.
+        You can also <a href="/app/">open Orbit in your browser</a> without installing it.</p>
 
       <h2>Windows says it protected my PC</h2>
       <p>orbit for Windows isn't signed with a paid certificate yet, so SmartScreen may warn about it the first time.
@@ -37,7 +44,7 @@
 
       <h2>How do I open a model?</h2>
       <p>Tap Open Model and pick a file in Files, or send a file to orbit from Mail, AirDrop or any app's share
-        button. The Robot under Sample is always there to try.</p>
+        button. You can also try the bundled sample.</p>
 
       <h2>How do I move around?</h2>
       <ul>
@@ -55,7 +62,7 @@
         files. Swipe one to delete it, or use Settings → Clear Recents. Nothing is uploaded; see
         <a href="privacy">Privacy</a>.</p>
     </main>
-    <footer>orbit is made by Mert Çobanoğlu and is open source. <a href="https://github.com/cobanov/orbit">GitHub</a> · <a href="support">Support</a> · <a href="privacy">Privacy</a></footer>
+    <footer>orbit is made by Mert Çobanoğlu and is <a href="/license">free for noncommercial use</a>. <a href="https://github.com/cobanov/orbit">GitHub</a> · <a href="support">Support</a> · <a href="privacy">Privacy</a></footer>
   </div>
 </body>
 </html>
