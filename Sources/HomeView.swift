@@ -21,7 +21,7 @@ struct HomeView: View {
                                 Text("Open Model")
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(Color.primary)
-                                Text(Platform.isMac ? ".glb, .gltf or .stl file" : ".glb, .gltf or .stl from Files")
+                                Text(Platform.isMac ? ".glb, .gltf, .obj or .stl file" : ".glb, .gltf, .obj or .stl from Files")
                                     .font(.subheadline)
                                     .foregroundStyle(Color.secondary)
                             }
@@ -62,8 +62,8 @@ struct HomeView: View {
                     Text("Sample")
                 } footer: {
                     Text(Platform.isMac
-                         ? "Drop a .glb, .gltf or .stl file on this window, or open one with orbit from the Finder."
-                         : "Share a .glb, .gltf or .stl file to orbit from Files, Mail, AirDrop or any app, and it opens here.")
+                         ? "Drop a .glb, .gltf, .obj or .stl file on this window, or open one with orbit from the Finder."
+                         : "Share a .glb, .gltf, .obj or .stl file to orbit from Files, Mail, AirDrop or any app, and it opens here.")
                 }
             }
             .navigationTitle("orbit")

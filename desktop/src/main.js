@@ -88,7 +88,7 @@ app.innerHTML = `
       </header>
       <button class="open" data-act="pick">
         <div class="plus">${icon("plus")}</div>
-        <div><b>Open Model</b><span>.glb, .gltf or .stl file, or drop one anywhere on this window</span></div>
+        <div><b>Open Model</b><span>.glb, .gltf, .obj or .stl file, or drop one anywhere on this window</span></div>
         <kbd>${mod}O</kbd>
       </button>
       <h2>Recent</h2>
@@ -161,7 +161,7 @@ input.addEventListener("change", () => openFiles([...input.files].map((f) => ({ 
 /** Files chosen, dropped or handed over by Explorer: kept in Recent, then shown. */
 async function openFiles(files) {
   const main = mainFile(files);
-  if (!main) { toast("orbit opens .glb, .gltf and .stl files."); return; }
+  if (!main) { toast("orbit opens .glb, .gltf, .obj and .stl files."); return; }
   const name = main.name.split(/[\\/]/).pop().replace(/\.[^.]+$/, "") || main.name;
   let item = null;
   try { item = await library.add(name, main, files); } catch { /* storage full or off: still show it */ }

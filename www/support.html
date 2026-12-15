@@ -23,6 +23,8 @@
       <h2>Which files open?</h2>
       <p>glTF 2.0 models (.glb, and .gltf files that hold everything in one file) and STL files, binary or text. STL
         has no units or "up": orbit reads it in millimeters with Z up, the 3D-printing convention.</p>
+      <p>Wavefront OBJ opens as a clay model. Use triangle or convex polygon faces. External .mtl files and
+        textures are ignored. Export a GLB to keep materials and textures together.</p>
       <p>On iPhone, iPad and Mac, a .gltf that keeps its data in separate files (a .bin and images next to it) can't
         be opened on its own; open the .glb version instead. On Windows and in the browser it opens when the files
         are beside it: double-click the .gltf, select them all, or drop the whole folder. The Windows and browser

@@ -16,10 +16,13 @@ nonisolated enum STLLoader {
         var triangles: Int { positions.count / 3 }
     }
 
-    static func load(_ url: URL, progress: @escaping @Sendable (Double) -> Void) throws -> LoadedModel {
+    static func load(_ url: URL, isOBJ: Bool, progress: @escaping @Sendable (Double) -> Void) throws -> LoadedModel {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        let mesh = try parse(data, progress: progress)
+        let mesh = try isOBJ ? OBJLoader.parse(data, progress: progress) : parse(data, progress: progress)
         guard mesh.triangles > 0 else { throw LoadError.empty }
+        guard mesh.positions.allSatisfy({ abs($0.x) <= 1e9 && abs($0.y) <= 1e9 && abs($0.z) <= 1e9 }) else {
+            throw LoadError.unreadable("The model contains invalid or out-of-range coordinates.")
+        }
 
         let scene = SCNScene()
         let node = SCNNode(geometry: geometry(mesh))
@@ -30,7 +33,7 @@ nonisolated enum STLLoader {
         let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? Int64(data.count)
         let stats = ModelStats(
             fileName: url.lastPathComponent, fileSize: fileSize,
-            format: mesh.isBinary ? "STL Binary" : "STL Text", generator: nil, copyright: nil, version: nil,
+            format: isOBJ ? "OBJ" : mesh.isBinary ? "STL Binary" : "STL Text", generator: nil, copyright: nil, version: nil,
             meshes: 1, triangles: mesh.triangles, vertices: mesh.positions.count, materials: 0, textures: 0,
             skins: 0, joints: 0, morphTargets: 0, clips: [], extensions: [], size: extent.max - extent.min)
         return LoadedModel(scene: scene, clips: [], stats: stats, extent: extent)

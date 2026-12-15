@@ -2,11 +2,12 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
-export const MODEL_EXTENSIONS = ["glb", "gltf", "stl"];
-export const ACCEPT = ".glb,.gltf,.stl,.bin,.png,.jpg,.jpeg,.webp,.ktx2";
+export const MODEL_EXTENSIONS = ["glb", "gltf", "obj", "stl"];
+export const ACCEPT = ".glb,.gltf,.obj,.stl,.bin,.png,.jpg,.jpeg,.webp,.ktx2";
 
 export const extensionOf = (name) => (name.split(".").pop() || "").toLowerCase();
 const baseName = (path) => decodeURIComponent(path.split(/[\\/]/).pop() || path).toLowerCase();
@@ -34,12 +35,38 @@ export class LoadError extends Error {}
  */
 export async function loadModel(files, renderer, onProgress = () => {}) {
   const main = mainFile(files);
-  if (!main) throw new LoadError("orbit opens .glb, .gltf and .stl files.");
+  if (!main) throw new LoadError("orbit opens .glb, .gltf, .obj and .stl files.");
   const ext = extensionOf(main.name);
   const buffer = await main.blob.arrayBuffer();
   onProgress(0.3);
+  if (ext === "obj") return loadOBJ(main, buffer);
   if (ext === "stl") return loadSTL(main, buffer);
   return loadGLTF(main, buffer, files, renderer, onProgress);
+}
+
+// Geometry only. Ignore material libraries and external paths.
+function loadOBJ(main, buffer) {
+  const root = new OBJLoader().parse(new TextDecoder().decode(buffer));
+  for (const mesh of [...root.children]) {
+    if (!mesh.isMesh) {
+      root.remove(mesh);
+      continue;
+    }
+    const positions = mesh.geometry.getAttribute("position");
+    if (!positions || !positions.array.every(n => Number.isFinite(n) && Math.abs(n) <= 1e9)) {
+      throw new LoadError("This OBJ has an invalid vertex or face.");
+    }
+    mesh.geometry.computeVertexNormals();
+    mesh.material = new THREE.MeshStandardMaterial({ color: 0xc7c7c7, roughness: 0.5, side: THREE.DoubleSide });
+  }
+  const counts = countGeometry(root);
+  if (!counts.triangles) throw new LoadError("This OBJ has no polygon faces to show.");
+  const stats = {
+    fileName: main.name.split(/[\\/]/).pop(), fileSize: main.blob.size, format: "OBJ",
+    version: null, generator: null, copyright: null, meshes: root.children.length,
+    materials: 0, textures: 0, skins: 0, joints: 0, morphTargets: 0, extensions: [], ...counts,
+  };
+  return { root, clips: [], stats };
 }
 
 async function loadGLTF(main, buffer, files, renderer, onProgress) {
@@ -58,8 +85,11 @@ async function loadGLTF(main, buffer, files, renderer, onProgress) {
   manager.setURLModifier((url) => {
     if (/^(data|blob):/.test(url)) return url;
     const found = byName.get(decodeURIComponent(url).toLowerCase().replace(/^\.\//, "")) ?? byName.get(baseName(url));
-    if (!found) missing.add(baseName(url));
-    return found ?? url;
+    if (!found) {
+      missing.add(baseName(url));
+      throw new LoadError("Open the model together with its local files.");
+    }
+    return found;
   });
   const { dracoLoader, ktx2Loader } = decoders(renderer);
   const loader = new GLTFLoader(manager).setDRACOLoader(dracoLoader).setKTX2Loader(ktx2Loader).setMeshoptDecoder(MeshoptDecoder);

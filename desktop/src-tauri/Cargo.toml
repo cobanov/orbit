@@ -1,9 +1,9 @@
 [package]
 name = "orbit"
-version = "1.0.0"
+version = "1.0.1"
 description = "orbit: a simple 3D model viewer"
 authors = ["Mert Cobanov"]
-license = ""
+license = "MIT"
 repository = "https://github.com/cobanov/orbit"
 edition = "2024"
 rust-version = "1.92"

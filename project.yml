@@ -61,6 +61,14 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Default
             LSItemContentTypes: [org.khronos.gltf]
+          - CFBundleTypeName: STL
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.standard-tesselated-geometry-format]
+          - CFBundleTypeName: Wavefront OBJ
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.geometry-definition-format]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: org.khronos.glb
             UTTypeDescription: glTF Binary
@@ -96,4 +104,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.orbit.tests
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        SUPPORTS_MACCATALYST: YES
         GENERATE_INFOPLIST_FILE: YES

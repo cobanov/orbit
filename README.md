@@ -1,6 +1,6 @@
 # orbit
 
-A clean, free 3D model viewer for iPhone, iPad, Mac and Windows. Open a `.glb`, `.gltf` or `.stl` file, turn it in
+A clean, free 3D model viewer for iPhone, iPad, Mac and Windows. Open a `.glb`, `.gltf`, `.obj` or `.stl` file, turn it in
 soft studio light and play its animations. No account, no ads, no tracking: your files stay on your device.
 
 <p align="center"><img src="www/img/robot.jpg" width="260" alt="orbit on iPhone"> &nbsp; <img src="www/img/windows.png" width="520" alt="orbit on Windows"></p>
@@ -11,7 +11,7 @@ soft studio light and play its animations. No account, no ads, no tracking: your
 - **Play its animations:** pick one clip or several to play in turn, scrub, change speed, loop.
 - **See how it's made:** triangles, materials, bones, clips and extensions, wireframe and skeleton views.
 - **Formats:** glTF 2.0 (`.glb`, and `.gltf` with embedded data; on Windows and the web also with its `.bin` and
-  textures beside it), STL (binary and text). The Windows and web viewer also reads Draco, meshopt and KTX2.
+  textures beside it), Wavefront OBJ (triangle and convex polygon geometry only, no MTL or textures), STL (binary and text). The Windows and web viewer also reads Draco, meshopt and KTX2.
 
 Website: [orbit.cobanov.dev](https://orbit.cobanov.dev) · Try it in the browser: [orbit.cobanov.dev/app](https://orbit.cobanov.dev/app/)
 · Windows: [latest release](https://github.com/cobanov/orbit/releases/latest)

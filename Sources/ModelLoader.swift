@@ -19,7 +19,7 @@ nonisolated struct ClipInfo: Hashable, Sendable {
 nonisolated struct ModelStats: Sendable {
     var fileName: String
     var fileSize: Int64
-    /// "glTF Binary", "glTF", "STL Binary" or "STL Text".
+    /// "glTF Binary", "glTF", "OBJ", "STL Binary" or "STL Text".
     var format: String
     var generator: String?
     var copyright: String?
@@ -68,7 +68,10 @@ nonisolated enum LoadError: LocalizedError {
 
 nonisolated enum ModelLoader {
     @concurrent static func load(_ url: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> LoadedModel {
-        if url.pathExtension.lowercased() == "stl" { return try STLLoader.load(url, progress: progress) }
+        let ext = url.pathExtension.lowercased()
+        if ext == "stl" || ext == "obj" {
+            return try STLLoader.load(url, isOBJ: ext == "obj", progress: progress)
+        }
         let asset = try await loadAsset(url, progress: progress)
         let source = GLTFSCNSceneSource(asset: asset)
         guard let scene = source.defaultScene ?? source.scenes.first else { throw LoadError.empty }

@@ -160,3 +160,29 @@ struct LibraryTests {
     let corner = fromText.positions[2]
     #expect(abs(corner.y - 0.05) < 1e-6 && abs(corner.z + 0.02) < 1e-6)
 }
+
+@Test func wavefrontPreview() async throws {
+    let text = """
+    # quad
+    mtllib missing.mtl
+    v 0 0 0
+    v 1 0 0
+    v 1 1 0
+    v 0 1 0
+    f 1/1/2 2//2 -2 -1 # mixed references
+    """
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".OBJ")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try Data(text.replacingOccurrences(of: "\n", with: "\r\n").utf8).write(to: url)
+    let model = try await ModelLoader.load(url) { _ in }
+    #expect(model.stats.format == "OBJ")
+    #expect(model.stats.triangles == 2)
+    #expect(model.stats.size == [1, 1, 0])
+}
+
+@Test func invalidWavefrontFiles() {
+    for suffix in ["", "f 0 1 2", "f 1 2 4", "f -4 -1 -2", "f 1 2", "v nan 0 0\nf 1 2 4"] {
+        let data = Data(("v 0 0 0\nv 1 0 0\nv 0 1 0\n" + suffix).utf8)
+        #expect(throws: LoadError.self) { try OBJLoader.parse(data) }
+    }
+}

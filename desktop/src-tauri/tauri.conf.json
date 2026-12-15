@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "orbit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "identifier": "dev.cobanov.orbit",
   "build": {
     "frontendDist": "../dist",
@@ -40,7 +40,7 @@
     "copyright": "\u00a9 2026 Mert Cobanov",
     "category": "GraphicsAndDesign",
     "shortDescription": "A simple 3D model viewer",
-    "longDescription": "orbit opens glTF, GLB and STL models in a soft studio light and plays their animations. No account, no ads, no tracking.",
+    "longDescription": "orbit opens glTF, GLB, OBJ and STL models in a soft studio light and plays their animations. No account, no ads, no tracking.",
     "homepage": "https://orbit.cobanov.dev",
     "icon": [
       "icons/32x32.png",
@@ -67,6 +67,15 @@
         "description": "glTF 3D model",
         "role": "Viewer",
         "mimeType": "model/gltf+json"
+      },
+      {
+        "ext": [
+          "obj"
+        ],
+        "name": "Wavefront OBJ",
+        "description": "Wavefront OBJ 3D model",
+        "role": "Viewer",
+        "mimeType": "model/obj"
       },
       {
         "ext": [

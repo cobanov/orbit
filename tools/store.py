@@ -54,10 +54,10 @@ TEXT = {
     "en-US": {
         "name": "orbit: 3D Model Viewer",
         "subtitle": "GLB & glTF, with animations",
-        "keywords": "glb,gltf,animation,rigged,skeleton,blender,mesh,wireframe,preview,inspect,character,asset,game,art",
-        "promo": "Open a .glb or .gltf file and turn it in soft studio light. Rigged models play their animations, "
+        "keywords": "obj,stl,glb,gltf,animation,rigged,skeleton,blender,mesh,wireframe,preview,inspect,character,asset",
+        "promo": "Open a .glb, .gltf, .obj or .stl file and turn it in soft studio light. Rigged models play their animations, "
                  "one clip or several in turn, with speed and loop controls.",
-        "description": f"""orbit is a clean, simple viewer for 3D models on iPhone and iPad. Open a .glb or .gltf file from Files, Mail, AirDrop or any app's share button, and it appears in soft studio light with a gentle shadow, ready to turn in your hand.
+        "description": f"""orbit is a clean, simple viewer for 3D models on iPhone and iPad. Open a .glb, .gltf, .obj or .stl file from Files, Mail, AirDrop or any app's share button, and it appears in soft studio light with a gentle shadow, ready to turn in your hand.
 
 • Turn it in your hand: drag to orbit, pinch to zoom, two fingers to move, double-tap to reset.
 • Animations: rigged and animated models play their clips. Pick one, or several to play in turn, scrub through them, change the speed, loop them.
@@ -69,7 +69,12 @@ TEXT = {
 
 Private by design: no account, no ads, no tracking. Your files never leave your device.
 
-orbit opens glTF 2.0 files: .glb, and .gltf files that hold everything in one file.
+Supported files
+• glTF 2.0 (.glb and self-contained .gltf). Export a GLB to keep textures and animations together.
+• Wavefront OBJ geometry (triangles and convex polygon faces, without external MTL files or textures).
+• Binary and text STL, interpreted as millimeters with Z up.
+
+orbit is open source under the MIT license.
 
 Privacy Policy: {SITE}/privacy""",
     },
@@ -77,8 +82,8 @@ Privacy Policy: {SITE}/privacy""",
 
 # The Mac page says the same in Mac terms: click, scroll, Finder, drag and drop.
 MAC_TEXT = {locale: t | {"description": t["description"]
-    .replace("on iPhone and iPad. Open a .glb or .gltf file from Files, Mail, AirDrop or any app's share button,",
-             "on the Mac. Open a .glb or .gltf file from the Finder, or drop one on the window,")
+    .replace("on iPhone and iPad. Open a .glb, .gltf, .obj or .stl file from Files, Mail, AirDrop or any app's share button,",
+             "on the Mac. Open a .glb, .gltf, .obj or .stl file from the Finder, or drop one on the window,")
     .replace("ready to turn in your hand.", "ready to turn.")
     .replace("• Turn it in your hand: drag to orbit, pinch to zoom, two fingers to move, double-tap to reset.",
              "• Turn it: drag to orbit, scroll or pinch to zoom, Option-drag to move, double-click to reset.")
@@ -86,18 +91,18 @@ MAC_TEXT = {locale: t | {"description": t["description"]
     .replace("stays a tap away.", "stays a click away.")
     .replace("Your files never leave your device.", "Your files never leave your Mac. The same app runs on iPhone and iPad.")}
     for locale, t in TEXT.items()}
-REVIEW_NOTES = f"""orbit is a viewer for glTF 3D model files (.glb and .gltf). It has no account, no sign-in, no in-app purchase and makes no network requests.
+REVIEW_NOTES = f"""orbit is a viewer for 3D model files (.glb, self-contained .gltf, OBJ geometry and STL). It has no account, no sign-in, no in-app purchase and makes no network requests.
 
 To try it without your own files: on the home screen, tap "Robot" under Sample. It opens playing an animation; use the bar at the bottom to switch clips (Idle, Walk, Wave), scrub, change the speed and loop. Drag to orbit, pinch to zoom, drag with two fingers to move, double-tap to reset. The (i) button shows file and geometry details; the ⋯ menu has Reset View, Auto-Rotate, Wireframe, Show Skeleton, Snapshot and Share File.
 
-To open your own file: tap Open Model and pick a .glb or .gltf in Files, or share one to orbit from another app. Public sample files: https://github.com/KhronosGroup/glTF-Sample-Assets (for example Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb).
+To open your own file: tap Open Model and pick a .glb, .gltf, .obj or .stl in Files, or share one to orbit from another app. Public sample files: https://github.com/KhronosGroup/glTF-Sample-Assets (for example Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb).
 
-The sample robot was made by the developer. Models are loaded with the open-source GLTFKit2 library (MIT License). Support: {SITE}/support"""
+The sample robot was made by the developer. glTF models are loaded with the open-source GLTFKit2 library (MIT License). Support: {SITE}/support"""
 
-MAC_REVIEW_NOTES = f"""orbit is a viewer for glTF 3D model files (.glb and .gltf). It has no account, no sign-in, no in-app purchase and makes no network requests. The Mac app is the iPhone and iPad app built with Mac Catalyst.
+MAC_REVIEW_NOTES = f"""orbit is a viewer for 3D model files (.glb, self-contained .gltf, OBJ geometry and STL). It has no account, no sign-in, no in-app purchase and makes no network requests. The Mac app is the iPhone and iPad app built with Mac Catalyst.
 To try it without your own files: in the window, click "Robot" under Sample. It opens playing an animation; use the bar at the bottom to pick clips (Idle, Walk, Wave; several can play in turn), scrub, change the speed and loop; Space plays and pauses. Drag to orbit, scroll or pinch to zoom, Option-drag to move, double-click to reset. The (i) button shows file and geometry details; the ⋯ menu has Reset View, Auto-Rotate, Wireframe, Show Skeleton, Snapshot and Share File.
-To open your own file: File > Open… (⌘O), drop a .glb or .gltf on the window, or open one with orbit from the Finder. Public sample files: https://github.com/KhronosGroup/glTF-Sample-Assets (for example Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb).
-The sample robot was made by the developer. Models are loaded with the open-source GLTFKit2 library (MIT License). Support: {SITE}/support"""
+To open your own file: File > Open… (⌘O), drop a .glb, .gltf, .obj or .stl on the window, or open one with orbit from the Finder. Public sample files: https://github.com/KhronosGroup/glTF-Sample-Assets (for example Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb).
+The sample robot was made by the developer. glTF models are loaded with the open-source GLTFKit2 library (MIT License). Support: {SITE}/support"""
 AGE = dict.fromkeys(("alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons",
                      "medicalOrTreatmentInformation", "profanityOrCrudeHumor", "sexualContentGraphicAndNudity",
                      "sexualContentOrNudity", "horrorOrFearThemes", "matureOrSuggestiveThemes", "violenceCartoonOrFantasy",
