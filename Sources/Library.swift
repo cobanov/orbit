@@ -22,6 +22,9 @@ struct ModelSource: Hashable, Identifiable {
     let libraryID: UUID?
     var companions: [String] = []
 
+    static let turbine = ModelSource(
+        url: Bundle.main.url(forResource: "Turbine", withExtension: "glb", subdirectory: "dist") ?? URL(fileURLWithPath: "/"),
+        name: "Turbine", libraryID: nil)
     static let sample = ModelSource(
         url: Bundle.main.url(forResource: "Camera", withExtension: "glb") ?? URL(fileURLWithPath: "/"),
         name: "Camera", libraryID: nil)

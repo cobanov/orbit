@@ -6,10 +6,9 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
-export const MODEL_EXTENSIONS = ["glb", "gltf", "obj", "stl", "zip", "usdz", "3mf", "ply", "fbx", "step", "stp", "iges", "igs"];
-export const ACCEPT = [...MODEL_EXTENSIONS,"mtl","bin","png","jpg","jpeg","webp","ktx2","bmp"].map(x=>"."+x).join(",");
+import {extensionOf, mainFile} from "./files.js";
+export {ACCEPT, MODEL_EXTENSIONS, extensionOf, mainFile} from "./files.js";
 
-export const extensionOf = (name) => (name.split(".").pop() || "").toLowerCase();
 const baseName = path => path.split(/[\\/]/).pop() || path;
 const relativeKey = path => {
   const parts = [];
@@ -19,11 +18,6 @@ const relativeKey = path => {
   }
   return parts.join("/");
 };
-/** A file to read: a name (maybe with folders, as in "scene/textures/a.png") and its bytes. */
-export function mainFile(files) {
-  return files.find((f) => MODEL_EXTENSIONS.includes(extensionOf(f.name)));
-}
-
 let dracoLoader, ktx2Loader;
 
 function decoders(renderer) {

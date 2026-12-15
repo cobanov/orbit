@@ -6,7 +6,11 @@ Starting with 1.1.0, Orbit is free for noncommercial use. Its source is availabl
 
 ![Orbit turbine in the interactive viewer](www/img/og.png)
 
-## File support in 1.1.0
+Drop a file, a model folder or a ZIP on [the homepage](https://orbit.cobanov.dev/) to open it in the browser.
+Use Material, Clay and Wireframe to inspect a mesh. The camera menu offers six fixed views.
+The bundled Turbine and Camera samples work offline in the installed apps.
+
+## File support in 1.1.1
 
 | File | Preview |
 | --- | --- |

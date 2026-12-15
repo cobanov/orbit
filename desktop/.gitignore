@@ -8,3 +8,6 @@ src-tauri/gen/
 public/cad/
 public/license.txt
 public/notices.txt
+
+public/mark.svg
+public/fonts/

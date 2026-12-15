@@ -1,3 +1,4 @@
+import SceneKit
 import Foundation
 import simd
 import Testing
@@ -215,4 +216,35 @@ struct LibraryTests {
     await viewer.load(.sample)
     defer { viewer.stop() }
     #expect(Set(viewer.clips.map(\.name)) == ["Focus", "Spin"])
+}
+
+@MainActor
+@Test func turbineModesPreserveMaterialsAndCamera() async throws {
+    let viewer = ViewerModel()
+    await viewer.load(.turbine)
+    defer { viewer.stop() }
+    #expect(viewer.stats?.triangles == 71_884)
+    let scene = try #require(viewer.view.scene)
+    var mesh: SCNGeometry?
+    scene.rootNode.enumerateHierarchy { node, stop in
+        if let geometry = node.geometry, !(geometry is SCNFloor), geometry.firstMaterial != nil {
+            mesh = geometry
+            stop.pointee = true
+        }
+    }
+    let geometry = try #require(mesh)
+    let original = geometry.materials
+    viewer.mode = .clay
+    #expect(geometry.firstMaterial !== original.first)
+    viewer.mode = .wireframe
+    #expect(geometry.firstMaterial?.fillMode == .lines)
+    viewer.mode = .material
+    #expect(geometry.materials == original)
+    for angle in ViewerModel.Angle.allCases {
+        viewer.autoRotate = true
+        viewer.setAngle(angle)
+        #expect(!viewer.autoRotate)
+        let camera = try #require(viewer.view.pointOfView)
+        #expect(simd_length(camera.simdWorldFront).isFinite)
+    }
 }

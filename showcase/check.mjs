@@ -46,11 +46,27 @@ try {
   await page.waitForTimeout(380)
   assert(!before.equals(await canvas.screenshot()))
   await button('Reset view').click()
-  await page.locator('#formats summary').first().click()
-  assert.equal(await page.locator('#formats details[open]').count(),1)
+  assert.equal(await page.locator('#formats tr').count(),5)
+  assert.equal(await page.locator('.platforms li svg').count(),4)
+  assert.equal(await page.locator('.author a').first().textContent(),'Mert Cobanov')
   await page.locator('a[href="/app/?open=turbine"]').click()
   await page.waitForSelector('canvas.shown')
   assert.equal(await page.evaluate(()=>window.orbitViewer.stats.triangles),71884)
+  for(const mode of ['Clay','Wireframe','Material']){
+    await button(mode).click()
+    assert.equal(await page.evaluate(()=>window.orbitViewer.mode),mode)
+  }
+  await button('Camera angle').click()
+  await page.getByRole('menuitem',{name:'Top',exact:true}).click()
+  assert.equal(await page.evaluate(()=>window.orbitViewer.direction),'Top')
+  await button('Info').click()
+  await page.setViewportSize({width:390,height:844})
+  await button('Done').click()
+  await page.waitForTimeout(500)
+  assert(await page.evaluate(()=>{
+    const v=window.orbitViewer
+    return v.canvas.clientWidth===390 && v.camera.position.distanceTo(v.home.position)<.001
+  }))
   const app=await browser.newPage({locale:'tr-TR',viewport:{width:390,height:844}})
   watch(app)
   await app.goto(base+'/app/')
@@ -63,6 +79,36 @@ try {
   for(const name of ['privacy','support','license']){
     await app.goto(base+'/'+name+(process.env.ORBIT_URL?'':'.html'))
     assert(await app.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  }
+  // Exercise the home page handoff with and without browser storage.
+  for(const memory of [false,true]){
+    const landing=await browser.newPage({viewport:{width:800,height:640}})
+    watch(landing)
+    if(memory)await landing.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:undefined}))
+    await landing.goto(base+'/',{waitUntil:'networkidle'})
+    const model='v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'
+    const name='private-mesh.obj'
+    landing.on('request',r=>{
+      if(/^https?:/.test(r.url())&&(r.method()!=='GET'||r.url().includes(name)))errors.push(r.url())
+    })
+    await landing.locator('#model-files').setInputFiles({name:'wrong.txt',mimeType:'text/plain',buffer:Buffer.from('test')})
+    await landing.locator('.feedback').getByText(/Choose a 3D model/).waitFor({timeout:5000})
+    if(memory){
+      await landing.locator('#model-files').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(model)})
+    } else {
+      await landing.evaluate(({model,name})=>{
+        const dataTransfer=new DataTransfer()
+        dataTransfer.items.add(new File([model],name))
+        document.body.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}))
+      },{model,name})
+    }
+    const target=memory?landing.frameLocator('#local-viewer'):landing
+    await target.locator('canvas.shown').waitFor({timeout:20000})
+    assert.equal(await target.locator('.title').textContent(),'private-mesh')
+    assert.equal(landing.url(),base+'/app/')
+    await landing.goBack()
+    await landing.locator('#drop-model:enabled').waitFor()
+    await landing.close()
   }
   const still=await browser.newPage({viewport:{width:390,height:750}})
   await still.addInitScript(()=>{HTMLCanvasElement.prototype.getContext=()=>null})

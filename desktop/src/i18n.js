@@ -1,4 +1,12 @@
 const tr = {
+  "tris": "üçgen",
+  "Drop a model with its textures, or a ZIP.": "Modeli dokularıyla birlikte veya ZIP olarak bırak.",
+  "Shading": "Gölgelendirme",
+  "Material": "Malzeme",
+  "Clay": "Kil",
+  "Camera angle": "Kamera açısı",
+  "Front": "Ön", "Rear": "Arka", "Top": "Üst", "Bottom": "Alt", "Right": "Sağ", "Left": "Sol",
+  "Loop On": "Döngü açık", "Loop Off": "Döngü kapalı",
   "License and credits": "Lisans ve katkılar",
   "Free for noncommercial use.": "Ticari olmayan kullanım için ücretsizdir.",
   "Open Model": "Model Aç",
@@ -82,7 +90,12 @@ const tr = {
   "No account, ads or tracking. Models stay on this device.": "Hesap, reklam ve takip yok. Modeller bu cihazda kalır.",
   "3D view: drag to turn, scroll to zoom, right-drag or Shift-drag to pan": "3B görünüm. Döndürmek için sürükleyin, yakınlaştırmak için kaydırın, taşımak için Shift ile sürükleyin."
 };
-export const preference = window.orbitLanguage || localStorage.getItem("language") || "auto";
+// The embedded in-memory viewer also works when site storage is disabled.
+export const settings = {
+  read(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  write(key, value) { try { localStorage.setItem(key, value); } catch { /* private session */ } },
+};
+export const preference = window.orbitLanguage || settings.read("language") || "auto";
 export const locale = (preference === "auto" ? navigator.language : preference).startsWith("tr") ? "tr" : "en";
 document.documentElement.lang = locale;
 export const t = key => locale === "tr" && Object.hasOwn(tr,key) ? tr[key] : key;

@@ -11,7 +11,7 @@ struct OrbitCamera {
         var distance: Float
     }
 
-    static let pitchRange: ClosedRange<Float> = -0.25...1.45
+    static let pitchRange: ClosedRange<Float> = -1.5699...1.5699
     static let autoRotateSpeed: Float = 0.4   // radians a second
 
     var pose = Pose(target: .zero, yaw: 0, pitch: 0, distance: 1)
@@ -31,8 +31,7 @@ struct OrbitCamera {
     /// of the half-height) the middle of that band sits above the view's middle.
     /// With `keepView`, the user's own angle, zoom and pan carry over to the new fit (after a rotation, say).
     mutating func frame(_ extent: Extent, aspect: Float, fovY: Float, band: Float = 1, lift: Float = 0,
-                        keepView: Bool = false) {
-        let yaw: Float = 0.45, pitch: Float = 0.2
+                        keepView: Bool = false, yaw: Float = 0.62, pitch: Float = 0.32) {
         let radius = extent.radius
         let back = SIMD3<Float>(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw))
         let right = simd_normalize(simd_cross(SIMD3<Float>(0, 1, 0), back))

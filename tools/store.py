@@ -49,7 +49,7 @@ if MAC:
 PLATFORM = "MAC_OS" if MAC else "IOS"
 KEYCHAIN = Path("~/Library/Keychains/cobanov-signing.keychain-db").expanduser()
 BUCKETMARK = "6787063089"  # whose review contact is copied
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 SITE = "https://orbit.cobanov.dev"
 
 TEXT = {
@@ -227,7 +227,7 @@ def listing(app):
         for field, limit in (("name", 30), ("subtitle", 30), ("keywords", 100), ("promo", 170), ("description", 4000), ("whatsNew", 4000)):
             assert len(t[field]) <= limit, f"{locale} {field}: {len(t[field])} > {limit}"
     v = version(app)
-    patch("appStoreVersions", v["id"], {"versionString": VERSION, "copyright": f"{time.gmtime().tm_year} Mert Çobanoğlu",
+    patch("appStoreVersions", v["id"], {"versionString": VERSION, "copyright": f"{time.gmtime().tm_year} Mert Cobanov",
                                         "releaseType": "AFTER_APPROVAL"})
     info = next(i for i in api("GET", f"/v1/apps/{app}/appInfos")["data"]
                 if i["attributes"].get("appStoreState") != "READY_FOR_SALE")
