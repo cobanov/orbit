@@ -248,3 +248,11 @@ struct LibraryTests {
         #expect(simd_length(camera.simdWorldFront).isFinite)
     }
 }
+
+@MainActor
+@Test func interfaceIsEnglishOnly() {
+    #expect(Bundle.main.developmentLocalization == "en")
+    #expect(!Bundle.main.localizations.contains("tr"))
+    #expect(String(localized: "Open Model") == "Open Model")
+    #expect(Format.dimensions([1.5, 2, 3]).hasPrefix("1.5"))
+}

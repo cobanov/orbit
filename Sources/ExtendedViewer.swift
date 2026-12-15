@@ -48,8 +48,7 @@ struct ExtendedViewer: UIViewRepresentable {
         }
         let entries = handler.urls.enumerated().map { ["name": $0.element.lastPathComponent, "path": "imports/\($0.offset)"] }
         let json = String(decoding: (try? JSONEncoder().encode(entries)) ?? Data(), as: UTF8.self)
-        let language = Bundle.main.preferredLocalizations.first == "tr" ? "tr" : "en"
-        let script = "window.orbitFiles=\(json);window.orbitLanguage='\(language)';window.orbitDark=\(scheme == .dark);"
+        let script = "window.orbitFiles=\(json);window.orbitDark=\(scheme == .dark);"
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: config)
         view.scrollView.isScrollEnabled = false

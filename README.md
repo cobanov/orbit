@@ -10,7 +10,7 @@ Drop a file, a model folder or a ZIP on [the homepage](https://orbit.cobanov.dev
 Use Material, Clay and Wireframe to inspect a mesh. The camera menu offers six fixed views.
 The bundled Turbine and Camera samples work offline in the installed apps.
 
-## File support in 1.1.1
+## File support in 1.1.2
 
 | File | Preview |
 | --- | --- |
@@ -25,7 +25,7 @@ The bundled Turbine and Camera samples work offline in the installed apps.
 
 Use a ZIP for duplicate texture names in separate folders. The native Apple picker accepts a model plus its files.
 On Apple devices, simple assets use SceneKit and the extended readers use the bundled offline web renderer.
-The user interface is in English and Turkish. Apple follows the system language. The other builds offer a language selector in Settings.
+Orbit uses English on every platform, regardless of the device language.
 Models, including their references, are read locally.
 
 Website: [orbit.cobanov.dev](https://orbit.cobanov.dev) · Try it in the browser: [orbit.cobanov.dev/app](https://orbit.cobanov.dev/app/)

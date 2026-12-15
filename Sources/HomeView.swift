@@ -195,8 +195,10 @@ struct ModelRow: View {
 }
 
 enum Format {
+    static let locale = Locale(identifier: "en_US")
+
     static func bytes(_ count: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: count, countStyle: .file)
+        count.formatted(.byteCount(style: .file).locale(locale))
     }
 
     static func day(_ date: Date) -> String {
@@ -205,11 +207,11 @@ enum Format {
         if calendar.isDateInYesterday(date) { return String(localized: "Yesterday") }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
                                            to: calendar.startOfDay(for: .now)).day ?? 0
-        if days < 7 { return date.formatted(.dateTime.weekday(.wide)) }
+        if days < 7 { return date.formatted(.dateTime.locale(locale).weekday(.wide)) }
         if calendar.isDate(date, equalTo: .now, toGranularity: .year) {
-            return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+            return date.formatted(.dateTime.locale(locale).weekday(.abbreviated).month(.abbreviated).day())
         }
-        return date.formatted(.dateTime.month(.abbreviated).day().year())
+        return date.formatted(.dateTime.locale(locale).month(.abbreviated).day().year())
     }
 
     static func seconds(_ value: Double) -> String {
@@ -220,7 +222,7 @@ enum Format {
         let largest = max(size.x, size.y, size.z)
         let (scale, unit): (Float, String) = largest >= 1 ? (1, "m") : largest >= 0.01 ? (100, "cm") : (1000, "mm")
         func number(_ value: Float) -> String {
-            Double(value * scale).formatted(.number.precision(.fractionLength(0...2)))
+            Double(value * scale).formatted(.number.locale(locale).precision(.fractionLength(0...2)))
         }
         return "\(number(size.x)) × \(number(size.y)) × \(number(size.z)) \(unit)"
     }

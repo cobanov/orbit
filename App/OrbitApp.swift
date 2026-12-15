@@ -10,6 +10,7 @@ struct OrbitApp: App {
     var body: some Scene {
         WindowGroup {
             HomeView()
+                .environment(\.locale, Format.locale)
                 .environment(library)
                 .environment(router)
                 // Light by default, dark as a choice in Settings; never the system's (the family's rule).
