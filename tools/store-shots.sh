@@ -7,6 +7,12 @@ OUT=${1:?out dir}
 ROOT=${0:A:h:h}
 APP=$ROOT/build/dd/Build/Products/Debug-iphonesimulator/Orbit.app
 RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2
+# For localized captures pass a folder per locale, e.g. SHOT_LOCALE=tr and an output path ending in /tr.
+case ${SHOT_LOCALE:-en-US} in
+  en-US) languages='(en)'; region=en_US ;;
+  tr) languages='(tr)'; region=tr_TR ;;
+  *) echo "SHOT_LOCALE must be en-US or tr" >&2; exit 2 ;;
+esac
 mkdir -p "$OUT"
 
 shoot() {  # device name, device type, file prefix
@@ -23,14 +29,13 @@ shoot() {  # device name, device type, file prefix
   xcrun simctl terminate "$name" dev.cobanov.orbit
   local n=0
   for args wait in \
-      "-open sample -clip 2" 4.4 \
+      "-open sample -clip 0" 4.4 \
       "-open sample -clip 1 -darkTheme YES" 4.0 \
       "-open sample -clip 1 -wireframe" 4.0 \
       "-open sample -info" 4.0 \
       "" 3; do
     n=$((n + 1))
-    # The listing is in English: US number formats whatever the simulator's region ("1.1 MB", not "1,1 MB").
-    xcrun simctl launch "$name" dev.cobanov.orbit ${=args} -AppleLanguages '(en)' -AppleLocale en_US >/dev/null
+    xcrun simctl launch "$name" dev.cobanov.orbit ${=args} -AppleLanguages "$languages" -AppleLocale "$region" >/dev/null
     sleep $wait
     xcrun simctl io "$name" screenshot "$OUT/$prefix-$n.png" >/dev/null 2>&1
     xcrun simctl terminate "$name" dev.cobanov.orbit
