@@ -1,12 +1,12 @@
 # orbit
 
-Orbit is a free local 3D viewer for the web, iPhone, iPad, Mac and Windows. This development branch
-adds an Android build and an expanded set of file readers. The published Windows 1.0.1 release
-and Apple build 10 support GLB, self-contained glTF, STL and OBJ geometry.
+Orbit is a local 3D viewer for the web, Android, iPhone, iPad, Mac and Windows.
+Starting with 1.1.0, Orbit is free for noncommercial use. Its source is available under
+[PolyForm Noncommercial 1.0.0](LICENSE). The previous MIT releases retain their terms.
 
 ![The orbit camera example](www/img/og.png)
 
-## File support on this branch
+## File support in 1.1.0
 
 | File | Preview |
 | --- | --- |
@@ -25,7 +25,7 @@ The user interface is in English and Turkish. Apple follows the system language.
 Models, including their references, are read locally.
 
 Website: [orbit.cobanov.dev](https://orbit.cobanov.dev) · Try it in the browser: [orbit.cobanov.dev/app](https://orbit.cobanov.dev/app/)
-· Windows: [latest release](https://github.com/cobanov/orbit/releases/latest)
+· Android and Windows: [latest release](https://github.com/cobanov/orbit/releases/latest)
 
 ## What's here
 
@@ -81,7 +81,7 @@ Cloudflare resolves the extensionless support and privacy links in production.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The camera is original. Regenerate it with Chrome and `node showcase/camera.mjs` after installing the desktop and showcase dependencies.
+See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt). The camera is original. Regenerate it with Chrome and `node showcase/camera.mjs` after installing the desktop and showcase dependencies.
 Three.js, fflate and GLTFKit2 use MIT. Tauri offers MIT or Apache 2.0.
 [occt-import-js](https://github.com/kovacsv/occt-import-js) 0.0.23 and Open Cascade are distributed separately in
 `dist/cad/` with the bundled LGPL notices. The CAD reader can be rebuilt from its upstream sources and replaced by

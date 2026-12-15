@@ -13,3 +13,6 @@ mkdirSync("public/cad", {recursive:true});
 for (const file of ["occt-import-js.js", "occt-import-js.wasm", "license.occt.txt", "license.occt-import-js.txt"]) {
   cpSync("node_modules/occt-import-js/dist/" + file, "public/cad/" + file);
 }
+
+cpSync("../LICENSE", "public/license.txt");
+cpSync("../THIRD_PARTY_NOTICES.txt", "public/notices.txt");

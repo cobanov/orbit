@@ -6,3 +6,5 @@ public/icon.png
 src-tauri/target/
 src-tauri/gen/
 public/cad/
+public/license.txt
+public/notices.txt

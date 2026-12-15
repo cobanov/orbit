@@ -67,7 +67,7 @@ public final class MainActivity extends ComponentActivity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request) {
                 String url = request.getUrl().toString();
-                if (url.matches("https://orbit[.]cobanov[.]dev/(privacy|support)") && request.hasGesture())
+                if (url.matches("https://orbit[.]cobanov[.]dev/(privacy|support|license)") && request.hasGesture())
                     try { startActivity(new Intent(Intent.ACTION_VIEW,request.getUrl())); }
                     catch (ActivityNotFoundException ignored) {}
                 return true;

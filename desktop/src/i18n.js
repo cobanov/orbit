@@ -1,4 +1,6 @@
 const tr = {
+  "License and credits": "Lisans ve katkılar",
+  "Free for noncommercial use.": "Ticari olmayan kullanım için ücretsizdir.",
   "Open Model": "Model Aç",
   "Recent": "Son Açılanlar",
   "Delete": "Sil",

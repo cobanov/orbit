@@ -486,7 +486,7 @@ function closeInfo() {
 
 function openSettings() {
   if ($(".scrim")) return;
-  const version = "1.1 preview";
+  const version = "1.1.0";
   const scrim = h(`
     <div class="scrim">
       <div class="dialog" role="dialog" aria-label="${t("Settings")}">
@@ -501,10 +501,11 @@ function openSettings() {
           </div></div>
           <div class="section"><div class="rows">
             <button data-act="privacy">${t("Privacy Policy")}</button>
+            <button data-act="license">${t("License and credits")}</button>
             <button data-act="support">${t("Support")}</button>
           </div></div>
           <p class="note">orbit ${version}. ${t("No account, ads or tracking. Models stay on this device.")}
-          three.js (MIT) · occt-import-js (LGPL 2.1).</p>
+          ${t("Free for noncommercial use.")} PolyForm Noncommercial 1.0.0 · Open CASCADE (LGPL 2.1).</p>
         </div>
       </div>
     </div>`);
@@ -513,6 +514,7 @@ function openSettings() {
     if (e.target === scrim) return close();
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "done") close();
+    if (act === "license") openLink("https://orbit.cobanov.dev/license");
     if (act === "privacy") openLink("https://orbit.cobanov.dev/privacy");
     if (act === "support") openLink("https://orbit.cobanov.dev/support");
     if (act === "clear" && confirm(t("Remove every model from Recent? The original files aren't touched."))) {
