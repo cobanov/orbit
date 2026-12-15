@@ -65,7 +65,7 @@ function toast(message) {
 // MARK: Theme
 
 const root = document.documentElement;
-let dark = window.orbitDark ?? localStorage.getItem("darkTheme") === "1";
+let dark = window.orbitDark ?? (localStorage.getItem("darkTheme") !== "0");
 function applyTheme() {
   root.classList.toggle("dark", dark);
   if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().setTheme(dark ? "dark" : "light")).catch(() => {});
@@ -84,7 +84,7 @@ app.innerHTML = `
     <div class="wrap">
       <header>
         <img src="icon.png" alt="" />
-        <h1>orbit</h1>
+        <h1>Orbit</h1>
         <button class="round" data-act="settings" title="${t("Settings")} (${mod},)" aria-label="${t("Settings")}">${icon("gear")}</button>
       </header>
       <button class="open" data-act="pick">
@@ -92,8 +92,10 @@ app.innerHTML = `
         <div><b>${t("Open Model")}</b><span>GLB, glTF, OBJ + MTL, STL, USDZ, 3MF, PLY, FBX, STEP, IGES / ZIP</span></div>
         <kbd>${mod}O</kbd>
       </button>
-      <h2>${t("Recent")}</h2>
-      <div class="grid"></div>
+      <h2 class="recent-title" hidden>${t("Recent")}</h2>
+      <div class="grid recent-models"></div>
+      <h2>${t("Sample models")}</h2>
+      <div class="grid samples"></div>
     </div>
   </div>
   <div class="viewer hidden">
@@ -122,15 +124,16 @@ let loadToken = 0;
 
 // MARK: Home
 
-const sample = { id: "sample", name: "Camera", sample: true };
+const sample = { id: "sample", name: "Camera", sample: true, thumbnail: "camera-thumb.png" };
+const turbine = { id: "sample", name: "Turbine", sample: true, thumbnail: "turbine-thumb.webp" };
 
 async function renderHome() {
-  const grid = $(".grid", home);
+  const grid = $(".recent-models", home);
   let items = [];
   try { items = await library.list(); } catch { /* storage off: the sample still opens */ }
-  grid.replaceChildren(...[...items, sample].map((item) => {
+  const modelCard = (item) => {
     const meta = item.sample ? t("Sample") : `${format.bytes(item.size)} · ${format.day(item.openedAt)}`;
-    const thumb = item.sample ? "camera-thumb.png" : item.thumbnail;
+    const thumb = item.thumbnail;
     const card = h(`
       <button class="card" title="${esc(item.fileName || item.name)}">
         <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" draggable="false" />` : icon("cube")}</div>
@@ -142,13 +145,20 @@ async function renderHome() {
       openItem(item);
     });
     return card;
-  }));
+  };
+  $(".recent-title", home).hidden = items.length === 0;
+  grid.replaceChildren(...items.map(modelCard));
+  $(".samples", home).replaceChildren(modelCard(turbine), modelCard(sample));
 }
 
 async function openItem(item) {
   if (item.sample) {
-    const blob = await (await fetch("Camera.glb")).blob();
-    return show([{ name: "Camera.glb", blob }], { id: "sample", name: "Camera" });
+    const name = item.name + ".glb";
+    try {
+      const response = await fetch(name);
+      if (!response.ok) throw Error();
+      return show([{ name, blob: await response.blob() }], item);
+    } catch { return toast(t("The file could not be read.")); }
   }
   const files = await library.files(item.id);
   if (!files) { toast(t("This model was too big to keep. Open the file again.")); return pick(); }
@@ -185,7 +195,7 @@ async function show(files, info) {
     viewer.addEventListener("playing", updatePlaying);
   }
   title.textContent = info.name;
-  document.title = `${info.name} – orbit`;
+  document.title = `${info.name} – Orbit`;
   group.classList.add("hidden");
   animbar.classList.add("hidden");
   closeInfo();
@@ -223,7 +233,7 @@ function goHome() {
   viewer?.clear();
   viewerEl.classList.add("hidden");
   home.classList.remove("hidden");
-  document.title = "orbit";
+  document.title = "Orbit";
   current = null;
   renderHome();
 }
@@ -643,3 +653,4 @@ if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => get
 // Checks from the command line: `?open=sample` opens the camera right away.
 const params = new URLSearchParams(location.search);
 if (params.get("open") === "sample") openItem(sample);
+if (params.get("open") === "turbine") openItem(turbine);

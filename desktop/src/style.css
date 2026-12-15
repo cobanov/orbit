@@ -1,8 +1,7 @@
-/* orbit for Windows and the web: the iPhone app's look. System type, the icon's orange, a soft grey ground. Light by
-   default, dark as a choice in Settings, never the system's (the family's rule). */
+/* Graphite workspace with a high-contrast accent in both appearances. */
 :root {
-  --orange: #C2410C;
-  --tint: #C2410C;
+  --signal: #C0F769;
+  --tint: #406605;
   --paper: #F4F4F6;
   --panel: #FFFFFF;
   --ink: #1C1C1E;
@@ -18,9 +17,9 @@
   color-scheme: light;
 }
 :root.dark {
-  --tint: #F07A3E;
-  --paper: #111113;
-  --panel: #1C1C1F;
+  --tint: #C0F769;
+  --paper: #0E1012;
+  --panel: #191D20;
   --ink: #F2F2F4;
   --muted: #9C9CA3;
   --rule: #2C2C31;
@@ -48,14 +47,14 @@ svg.icon.fill { fill: currentColor; stroke: none; }
 .home .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 32px 48px; }
 .home header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
 .home header img { width: 36px; height: 36px; border-radius: 9px; }
-.home header h1 { font-size: 22px; font-weight: 700; margin: 0; flex: 1; letter-spacing: -0.01em; }
+.home header h1 { font-size: 25px; font-weight: 650; margin: 0; flex: 1; letter-spacing: -0.05em; }
 .round { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
 .round:hover { background: var(--hover); }
 
-.open { display: flex; align-items: center; gap: 18px; width: 100%; padding: 22px 24px; border-radius: 18px;
+.open { display: flex; align-items: center; gap: 18px; width: 100%; padding: 22px 24px; border-radius: 10px;
   background: var(--panel); border: 1.5px dashed var(--rule); text-align: left; transition: border-color .15s, background .15s; }
 .open:hover, .dropping .open { border-color: var(--tint); }
-.open .plus { width: 48px; height: 48px; border-radius: 14px; background: var(--orange); color: #fff; display: grid; place-items: center; }
+.open .plus { width: 48px; height: 48px; border-radius: 8px; background: var(--signal); color: #111417; display: grid; place-items: center; }
 .open .plus svg { width: 24px; height: 24px; stroke-width: 2.2; }
 .open b { display: block; font-size: 17px; font-weight: 600; }
 .open span { color: var(--muted); }
@@ -67,7 +66,7 @@ svg.icon.fill { fill: currentColor; stroke: none; }
   position: relative; transition: transform .12s ease, box-shadow .12s ease; }
 .card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 .card .thumb { aspect-ratio: 4 / 3; background: linear-gradient(var(--backdrop-top), var(--backdrop-bottom)); display: grid; place-items: center; }
-.card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .card .thumb svg { width: 36px; height: 36px; color: var(--muted); opacity: .5; }
 .card .meta { padding: 10px 12px 12px; }
 .card b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -176,7 +175,7 @@ svg.icon.fill { fill: currentColor; stroke: none; }
 .switch { appearance: none; width: 40px; height: 24px; border-radius: 12px; background: var(--rule); position: relative; cursor: pointer; transition: background .15s; margin: 0; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
   box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
-.switch:checked { background: #34C759; }
+.switch:checked { background: var(--tint); }
 .switch:checked::after { transform: translateX(16px); }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 70; padding: 10px 16px; border-radius: 12px;
@@ -187,4 +186,12 @@ svg.icon.fill { fill: currentColor; stroke: none; }
 @media (pointer: coarse), (max-width: 580px) {
   kbd { display: none; }
   .open { gap: 12px; padding: 16px; }
+}
+
+.grid:empty { display:none }
+@media(max-width:580px) {
+  .home .wrap { padding:18px 16px 32px }
+  .home header { margin-bottom:20px }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+  .card .meta { padding:8px 10px 10px }
 }

@@ -5,6 +5,7 @@ const tr = {
   "Recent": "Son Açılanlar",
   "Delete": "Sil",
   "Share File": "Dosyayı Paylaş",
+  "Sample models": "Örnek modeller",
   "Sample": "Örnek",
   "Sample · 2 animations": "Örnek · 2 animasyon",
   "Settings": "Ayarlar",
