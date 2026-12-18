@@ -4,7 +4,7 @@
 const DB = "orbit";
 const STORE = "models";
 const KEEP = 40;
-const MAX_BYTES = 400 * 1024 * 1024;
+export const MAX_BYTES = 400 * 1024 * 1024;
 
 function open() {
   return new Promise((resolve, reject) => {
@@ -20,6 +20,7 @@ async function tx(mode, run) {
   return new Promise((resolve, reject) => {
     const t = db.transaction(STORE, mode);
     const result = run(t.objectStore(STORE));
+    db.close();
     t.oncomplete = () => resolve(result?.result ?? result);
     t.onerror = () => reject(t.error);
   });
@@ -42,6 +43,7 @@ export async function files(id) {
  */
 export async function add(name, main, files) {
   const size = files.reduce((n, f) => n + f.blob.size, 0);
+  if (size > MAX_BYTES) return null;
   const all = await tx("readonly", (s) => s.getAll());
   const same = all.find((i) => i.fileName === main.name && i.size === size);
   const item = {
@@ -51,8 +53,7 @@ export async function add(name, main, files) {
     size,
     openedAt: Date.now(),
     thumbnail: null,
-    // Too big to keep: listed, but opening it again asks for the file.
-    files: size <= MAX_BYTES ? files.map((f) => ({ name: f.name, blob: f.blob })) : null,
+    files: files.map((f) => ({ name: f.name, blob: f.blob })),
   };
   await tx("readwrite", (s) => s.put(item));
   const old = all.filter((i) => i.id !== item.id).sort((a, b) => b.openedAt - a.openedAt).slice(KEEP - 1);

@@ -1,4 +1,4 @@
-import { bindDrop } from "./files.js";
+import { bindDrop, modelSelection } from "./files.js";
 
 import "./style.css";
 import { Viewer } from "./viewer.js";
@@ -90,21 +90,6 @@ applyTheme();
 
 // MARK: Screens
 
-const creator = { name: "Mert Cobanov", url: "https://cobanov.dev/" };
-function creatorLink(about = false) {
-  const label = about
-    ? `Made by <strong>${creator.name} <span aria-hidden="true">↗</span></strong>`
-    : `by ${creator.name}`;
-  return `<a class="creator" href="${creator.url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-}
-
-// Native shells open the portfolio in the user's browser, outside the viewer.
-document.addEventListener("click", (event) => {
-  if (!(isTauri || window.OrbitAndroid) || !event.target.closest("a.creator")) return;
-  event.preventDefault();
-  openLink(creator.url);
-});
-
 const app = $("#app");
 app.innerHTML = `
   <div class="home">
@@ -112,7 +97,6 @@ app.innerHTML = `
       <header>
         <img src="mark.svg" alt="" />
         <h1>Orbit</h1>
-        ${creatorLink()}
         <button class="round" data-act="settings" title="Settings (${mod},)" aria-label="Settings">${icon("gear")}</button>
       </header>
       <button class="open" data-act="pick">
@@ -157,18 +141,24 @@ const animbar = $(".animbar"), title = $(".title"), group = $(".topbar .group"),
 let viewer = null;
 let current = null; // { id, name }
 let loadToken = 0;
+let selection = 0;
 
 // MARK: Home
 
-const sample = { id: "sample", name: "Camera", sample: true, thumbnail: "camera-thumb.png" };
-const turbine = { id: "sample", name: "Turbine", sample: true, thumbnail: "turbine-thumb.webp" };
+let catalog;
+function samples() {
+  catalog ??= fetch("samples.json").then(response => response.json())
+    .then(rows => rows.map(row => ({ ...row, id: "sample", sample: true })))
+    .catch(() => { catalog = null; toast("Sample models are unavailable."); return []; });
+  return catalog;
+}
 
 async function renderHome() {
   const grid = $(".recent-models", home);
   let items = [];
   try { items = await library.list(); } catch { /* storage off: the sample still opens */ }
   const modelCard = (item) => {
-    const meta = item.sample ? "GLB" : `${format.bytes(item.size)} · ${format.day(item.openedAt)}`;
+    const meta = item.sample ? item.detail : `${format.bytes(item.size)} · ${format.day(item.openedAt)}`;
     const thumb = item.thumbnail;
     const card = h(`
       <button class="card" title="${esc(item.fileName || item.name)}">
@@ -184,19 +174,23 @@ async function renderHome() {
   };
   $(".recent-title", home).hidden = items.length === 0;
   grid.replaceChildren(...items.map(modelCard));
-  $(".samples", home).replaceChildren(modelCard(turbine), modelCard(sample));
+  $(".samples", home).replaceChildren(...(await samples()).map(modelCard));
 }
 
 async function openItem(item) {
+  const request = ++selection;
   if (item.sample) {
-    const name = item.name + ".glb";
+    const name = item.file.split("/").pop();
     try {
-      const response = await fetch(name);
+      const response = await fetch(item.file);
       if (!response.ok) throw Error();
-      return show([{ name, blob: await response.blob() }], item);
+      const blob = await response.blob();
+      if (request === selection) return show([{ name, blob }], item);
+      return;
     } catch { return toast("The file could not be read."); }
   }
   const files = await library.files(item.id);
+  if (request !== selection) return;
   if (!files) { toast("This model was too big to keep. Open the file again."); return pick(); }
   library.touch(item.id);
   show(files, { id: item.id, name: item.name });
@@ -206,12 +200,17 @@ function pick() { input.value = ""; input.click(); }
 input.addEventListener("change", () => openFiles([...input.files].map((f) => ({ name: f.name, blob: f }))));
 
 /** Files chosen, dropped or handed over by Explorer: kept in Recent, then shown. */
-async function openFiles(files) {
-  const main = mainFile(files);
+async function openFiles(files, request = ++selection, inMemory = false) {
+  files = modelSelection(files);
+  const main = files[0];
   if (!main) { toast("Choose a supported model file or ZIP."); return; }
   const name = main.name.split(/[\\/]/).pop().replace(/\.[^.]+$/, "") || main.name;
   let item = null;
-  try { item = await library.add(name, main, files); } catch { /* storage full or off: still show it */ }
+  if (!inMemory) {
+    try { item = await library.add(name, main, files); } catch { /* storage full or off */ }
+  }
+  if (request !== selection) return;
+  if (!item) toast("Opened in memory. This model won't be saved in Recent.");
   show(files, { id: item?.id ?? null, name });
 }
 
@@ -222,15 +221,6 @@ async function show(files, info) {
   current = info;
   home.classList.add("hidden");
   viewerEl.classList.remove("hidden");
-  if (!viewer) {
-    viewer = new Viewer(canvas);
-    window.orbitViewer = viewer; // for checks from the console
-    viewer.addEventListener("options", syncTools);
-    viewer.addEventListener("time", updateTime);
-    viewer.addEventListener("clipchange", updateClip);
-    viewer.addEventListener("queue", updateClip);
-    viewer.addEventListener("playing", updatePlaying);
-  }
   title.textContent = info.name;
   $(".document small").textContent = "";
   document.title = `${info.name} – Orbit`;
@@ -241,10 +231,19 @@ async function show(files, info) {
   status.innerHTML = `<div class="box"><div class="spinner"></div><p>Loading</p></div>`;
   const token = ++loadToken;
   try {
+    if (!viewer) {
+      viewer = new Viewer(canvas);
+      window.orbitViewer = viewer; // for checks from the console
+      viewer.addEventListener("options", syncTools);
+      viewer.addEventListener("time", updateTime);
+      viewer.addEventListener("clipchange", updateClip);
+      viewer.addEventListener("queue", updateClip);
+      viewer.addEventListener("playing", updatePlaying);
+    }
     await viewer.load(files, (f) => { if (token === loadToken) $("p", status).textContent = `Loading ${Math.round(f * 100)}%`; });
   } catch (error) {
     if (token !== loadToken) return;
-    viewer.clear();
+    viewer?.clear();
     const message = error instanceof LoadError ? error.message : error?.message || "The file could not be read.";
     status.innerHTML = `<div class="box"><h3>Couldn't Open the Model</h3><p>${esc(message)}</p></div>`;
     return;
@@ -271,6 +270,7 @@ function goHome() {
   if (window.orbitFiles) return window.webkit.messageHandlers.closeViewer.postMessage(null);
   if (viewerEl.classList.contains("hidden")) return;
   loadToken++;
+  selection++;
   closeMenus();
   viewer?.clear();
   viewerEl.classList.add("hidden");
@@ -590,7 +590,14 @@ function openSettings() {
             <button data-act="clear" class="danger">Clear Recent Models</button>
           </div></div>
           <div class="section"><h4>About</h4><div class="rows">
-            ${creatorLink(true)}
+            <div class="creator">
+              <strong>Mert Cobanov</strong>
+              <nav aria-label="Contact Mert Cobanov">
+                <a href="https://x.com/mertcobanov" title="@mertcobanov" target="_blank" rel="noopener noreferrer">X</a>
+                <a href="https://github.com/cobanov" title="@cobanov" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a href="mailto:mertcobanov@gmail.com" title="mertcobanov@gmail.com">Email</a>
+              </nav>
+            </div>
             <button data-act="privacy">Privacy Policy</button>
             <button data-act="license">License and credits</button>
             <button data-act="support">Support</button>
@@ -603,6 +610,11 @@ function openSettings() {
   const close = () => scrim.remove();
   scrim.addEventListener("click", async (e) => {
     if (e.target === scrim) return close();
+    const link = e.target.closest(".creator a");
+    if (link && (isTauri || window.OrbitAndroid)) {
+      e.preventDefault();
+      return openLink(link.href);
+    }
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "done") close();
     if (act === "license") openLink("https://orbit.cobanov.dev/license");
@@ -675,16 +687,23 @@ bindDrop(openFiles, () => toast("The file could not be read."));
 
 // Native hosts expose only the selected files through short-lived local URLs.
 window.orbitOpen = async entries => {
+  const request = ++selection;
   try {
     const files = await Promise.all(entries.map(async ({name,path}) => {
       const res = await fetch(path);
       if (!res.ok) throw Error("The file could not be read.");
       return {name,blob:await res.blob()};
     }));
-    if (!window.orbitFiles) return await openFiles(files);
+    if (request !== selection) return;
+    if (!window.orbitFiles) return await openFiles(files, request);
     await show(files,{id:null,name:mainFile(files).name});
   } catch {
-    toast("The file could not be read.");
+    if (request !== selection) return;
+    if (window.orbitFiles) {
+      // Even if fetching the very first file fails, the native host still needs Back.
+      viewerEl.classList.remove("hidden");
+      status.innerHTML = "<div class='box'><h3>Couldn't Open the Model</h3><p>The file could not be read.</p></div>";
+    } else toast("The file could not be read.");
   }
 };
 window.orbitBack = () => {
@@ -703,19 +722,25 @@ if (isTauri) import("@tauri-apps/api/window").then(({ getCurrentWindow }) => get
 
 // Checks from the command line: `?open=sample` opens the camera right away.
 const params = new URLSearchParams(location.search);
-if (params.get("open") === "sample") openItem(sample);
-if (params.get("open") === "turbine") openItem(turbine);
+const requested = params.get("open");
+if (requested) samples().then(items => {
+  const name = requested === "sample" ? "camera" : requested.toLowerCase();
+  const item = items.find(item => item.name.toLowerCase() === name);
+  if (item) openItem(item);
+});
 
 // Only a random local key crosses navigation. A storage-limited browser can pass
 // the File objects directly through the same-origin embedding element instead.
 const incoming = window.frameElement?.orbitSelection;
 if (incoming) {
   delete window.frameElement.orbitSelection;
-  openFiles(incoming);
+  openFiles(incoming, ++selection, true);
 } else if (location.hash.startsWith("#local=")) {
   const id = location.hash.slice(7);
   history.replaceState(null, "", location.pathname);
+  const request = ++selection;
   library.files(id).then(files => {
+    if (request !== selection) return;
     const main = files && mainFile(files);
     if (!main) throw Error();
     return show(files, { id, name: main.name.split("/").pop().replace(/\.[^.]+$/, "") });

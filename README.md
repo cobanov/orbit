@@ -8,7 +8,13 @@ Starting with 1.1.0, Orbit is free for noncommercial use. Its source is availabl
 
 Drop a file, a model folder or a ZIP on [the homepage](https://orbit.cobanov.dev/) to open it in the browser.
 Use Material, Clay and Wireframe to inspect a mesh. The camera menu offers six fixed views.
-The bundled Turbine and Camera samples work offline in the installed apps.
+The installed apps include offline samples. The [development gallery](desktop/public/samples.json)
+adds Satellite with two animation clips, Pulse with two mapped PNGs in a ZIP, Gearset with five 3MF parts,
+Caldera with per-point color, a USDZ lamp and an STL vase alongside Turbine and Camera.
+
+With the desktop and showcase dependencies installed, run `node showcase/gallery.mjs` in the repository
+root to open each local file in Chrome and check its geometry, animations and textures. Add `--generate`
+to regenerate the six new models and their previews from [procedural geometry](showcase/models.mjs).
 
 ## File support in 1.1.3
 

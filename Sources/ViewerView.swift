@@ -460,7 +460,17 @@ struct SettingsView: View {
                     Text("Files you open are kept in orbit so they open again in a tap. They never leave this device.")
                 }
                 Section("About") {
-                    CreatorLink(placement: .about)
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Text("Mert Cobanov").fontWeight(.semibold).fixedSize()
+                            Spacer()
+                            CreatorContacts()
+                        }
+                        VStack(alignment: .leading) {
+                            Text("Mert Cobanov").fontWeight(.semibold)
+                            CreatorContacts()
+                        }
+                    }
                     LabeledContent("Version", value: version)
                     Link("Privacy Policy", destination: URL(string: "https://orbit.cobanov.dev/privacy")!)
                     Link("Support", destination: URL(string: "https://orbit.cobanov.dev/support")!)
@@ -475,6 +485,14 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .alert("Couldn’t Update Recents", isPresented: Binding(
+                get: { library.persistenceError != nil },
+                set: { if !$0 { library.persistenceError = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(library.persistenceError ?? "")
             }
             .confirmationDialog("Remove every recent model from orbit?", isPresented: $confirmClear,
                                 titleVisibility: .visible) {
@@ -495,5 +513,21 @@ enum Share {
             popover.sourceRect = CGRect(x: top.view.bounds.maxX - 44, y: top.view.safeAreaInsets.top + 22, width: 1, height: 1)
         }
         top.present(sheet, animated: true)
+    }
+}
+
+private struct CreatorContacts: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            Link("X", destination: URL(string: "https://x.com/mertcobanov")!)
+                .accessibilityLabel("X, @mertcobanov")
+            Link("GitHub", destination: URL(string: "https://github.com/cobanov")!)
+                .accessibilityLabel("GitHub, cobanov")
+            Link("Email", destination: URL(string: "mailto:mertcobanov@gmail.com")!)
+                .accessibilityLabel("Email mertcobanov@gmail.com")
+        }
+        .font(.subheadline.weight(.medium))
+        .buttonStyle(.borderless)
+        .fixedSize()
     }
 }

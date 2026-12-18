@@ -76,7 +76,9 @@ public final class MainActivity extends ComponentActivity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request) {
                 String url = request.getUrl().toString();
-                boolean external = url.equals("https://cobanov.dev/")
+                boolean external = url.equals("https://x.com/mertcobanov")
+                        || url.equals("https://github.com/cobanov")
+                        || url.equals("mailto:mertcobanov@gmail.com")
                         || url.matches("https://orbit[.]cobanov[.]dev/(privacy|support|license)");
                 if (external && request.hasGesture())
                     try { startActivity(new Intent(Intent.ACTION_VIEW,request.getUrl())); }
@@ -141,11 +143,15 @@ public final class MainActivity extends ComponentActivity {
             if (uris != null) for (Object file:uris) if (file instanceof Uri) files.add((Uri)file);
         }
         if (intent == getIntent()) setIntent(new Intent());
+        files.removeIf(file -> file == null || !"content".equals(file.getScheme()));
         if (files.isEmpty()) return;
+        if (files.size() > 256) {
+            Toast.makeText(this, "Select up to 256 files or open a ZIP.", Toast.LENGTH_LONG).show();
+            return;
+        }
         new Thread(() -> {
             JSONArray list = new JSONArray();
             for (Uri file:files) {
-                if (file == null || !"content".equals(file.getScheme()) || list.length()>=256) continue;
                 try (Cursor cursor=getContentResolver().query(file,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
                     if (cursor == null || !cursor.moveToFirst()) continue;
                     String path = "imports/"+UUID.randomUUID();

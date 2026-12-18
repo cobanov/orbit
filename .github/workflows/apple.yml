@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['desktop/**', 'Sources/**', 'App/**', 'Tests/**', 'project.yml', '.github/workflows/apple.yml']
+    paths: ['desktop/**', 'Sources/**', 'App/**', 'Tests/**', 'UITests/**', 'project.yml', '.github/workflows/apple.yml']
 permissions:
   contents: read
 jobs:
@@ -33,3 +33,6 @@ jobs:
           xcodebuild test -project Orbit.xcodeproj -scheme Orbit \
             -destination "platform=iOS Simulator,id=$device" \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
+          xcodebuild test -project Orbit.xcodeproj -scheme OrbitPreviewTests \
+            -destination "platform=iOS Simulator,id=$device" \
+            -parallel-testing-enabled NO

@@ -1,5 +1,13 @@
 export const MODEL_EXTENSIONS = ["glb", "gltf", "obj", "stl", "zip", "usdz", "3mf", "ply", "fbx", "step", "stp", "iges", "igs"];
-export const ACCEPT = [...MODEL_EXTENSIONS,"mtl","bin","png","jpg","jpeg","webp","ktx2","bmp"].map(x=>"."+x).join(",");
+const companions = ["mtl", "bin", "png", "jpg", "jpeg", "webp", "ktx2", "bmp"];
+export const ACCEPT = [...MODEL_EXTENSIONS, ...companions].map(x => "." + x).join(",");
+
+export function modelSelection(files) {
+  const main = mainFile(files);
+  if (!main) return [];
+  if (["zip", "stl", "usdz", "3mf", "ply", "step", "stp", "iges", "igs"].includes(extensionOf(main.name))) return [main];
+  return [main, ...files.filter(f => companions.includes(extensionOf(f.name)))];
+}
 
 export const extensionOf = (name) => (name.split(".").pop() || "").toLowerCase();
 /** A file to read: a name (maybe with folders, as in "scene/textures/a.png") and its bytes. */

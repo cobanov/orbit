@@ -1,0 +1,10 @@
+[
+  {"name":"Satellite", "file":"samples/Satellite.gltf", "thumbnail":"samples/satellite.webp", "detail":"glTF · Deploy + Track"},
+  {"name":"Pulse", "file":"samples/Pulse.zip", "thumbnail":"samples/pulse.webp", "detail":"ZIP · OBJ + MTL + PNG"},
+  {"name":"Turbine", "file":"Turbine.glb", "thumbnail":"turbine-thumb.webp", "detail":"GLB · Spin"},
+  {"name":"Camera", "file":"Camera.glb", "thumbnail":"camera-thumb.png", "detail":"GLB · Focus + Spin"},
+  {"name":"Gearset", "file":"samples/Gearset.3mf", "thumbnail":"samples/gearset.webp", "detail":"3MF · Multi-part"},
+  {"name":"Caldera", "file":"samples/Caldera.ply", "thumbnail":"samples/caldera.webp", "detail":"PLY · Point cloud"},
+  {"name":"Lumen", "file":"samples/Lumen.usdz", "thumbnail":"samples/lumen.webp", "detail":"USDZ · Materials"},
+  {"name":"Helix", "file":"samples/Helix.stl", "thumbnail":"samples/helix.webp", "detail":"STL · 3D print"}
+]

@@ -51,12 +51,12 @@ svg.icon.fill { fill: currentColor; stroke: none; }
 .home header img { width: 36px; height: 36px; }
 :root:not(.dark) .home header img { filter: brightness(.45); }
 .home header h1 { font-size: 25px; font-weight: 650; margin: 0; letter-spacing: -0.05em; }
-.creator { text-decoration: none; color: var(--muted); }
-.home .creator { font-size: 14px; padding: 12px 0; }
 .home .round { margin-left: auto; flex: none; }
-.creator:hover, .creator:focus-visible { color: var(--tint); text-decoration: underline; }
-.dialog .creator { color: var(--ink); gap: 12px; }
-.dialog .creator strong { font-weight: 600; color: var(--tint); }
+.dialog .creator { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; padding: 3px 12px; }
+.dialog .creator strong { font-weight: 600; line-height: 36px; }
+.dialog .creator nav { display: flex; gap: 4px; margin-inline: -6px; }
+.dialog .creator a { text-decoration: none; color: var(--tint); font-size: 14px; padding: 14px 6px; }
+.dialog .creator a:hover, .dialog .creator a:focus-visible { text-decoration: underline; }
 .round { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
 .round:hover { background: var(--hover); }
 
@@ -72,10 +72,12 @@ svg.icon.fill { fill: currentColor; stroke: none; }
 .home .open kbd { font: 12px Mono, monospace; padding-left: 10px; border-left: 1px solid #0004; }
 
 .home h2 { font: 12px Mono, monospace; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 32px 0 12px; }
-.grid.samples { grid-template-columns: repeat(2, minmax(0,1fr)); }
-.samples .card .thumb { aspect-ratio: auto; height: clamp(130px, 28vw, 260px); }
-.samples .meta { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; }
-.samples small { font: 12px Mono, monospace; }
+.grid.samples { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.samples .card small { font: 12px Mono, monospace; display: block; margin-top: 4px; }
+@media(max-width: 840px) {
+  .grid.samples { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  .samples .card small { font-size: clamp(9px, 2.7vw, 12px); }
+}
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
 .card { border: 1px solid var(--rule); background: var(--panel); border-radius: 14px; overflow: hidden; text-align: left; box-shadow: 0 1px 2px rgba(0,0,0,.04);
   position: relative; transition: transform .12s ease, box-shadow .12s ease; }
@@ -202,10 +204,10 @@ button[aria-pressed=true] { color: var(--tint); background: var(--hover); }
 .scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .3); display: grid; place-items: center; }
 .dialog { max-height: calc(100% - 24px); overflow-y: auto; width: min(420px, calc(100% - 32px)); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); padding-bottom: 16px; }
 .dialog .body { padding: 0 16px; }
-.dialog .rows > :is(button, label, .creator) { display: flex; align-items: center; justify-content: space-between; width: 100%;
+.dialog .rows > :is(button, label) { display: flex; align-items: center; justify-content: space-between; width: 100%;
   padding: 11px 12px; border-top: 1px solid var(--rule); text-align: left; cursor: pointer; }
 .dialog .rows > :first-child { border-top: 0; }
-.dialog .rows > :is(button, label, .creator):hover { background: var(--hover); }
+.dialog .rows > :is(button, label):hover { background: var(--hover); }
 .dialog .danger { color: #D93025; }
 :root.dark .dialog .danger { color: #FF6B5E; }
 .dialog .note { color: var(--muted); font-size: 13px; margin: 14px 4px 0; }

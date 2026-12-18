@@ -1,20 +1,20 @@
 # /// script
-# dependencies = ["pyjwt", "cryptography"]
+# dependencies = ["pyjwt", "cryptography", "pillow"]
 # ///
 """orbit's App Store setup and page, written to App Store Connect with the API key (no web forms).
 
   uv run tools/store.py setup          # bundle ID and the iOS and Mac Catalyst App Store profiles (installed locally)
-  uv run tools/store.py                # texts, category, age rating, price, territories, review notes
-  uv run tools/store.py shots <dir>    # the same, plus the screenshots: iphone-*.png, ipad-*.png (tools/store-shots.sh)
+  uv run tools/store.py listing        # texts, category, age rating, price, territories, review notes
+  uv run tools/store.py shots <dir>    # only update screenshots: iphone-*.png, ipad-*.png (tools/store-shots.sh)
   uv run tools/store.py build          # puts the newest processed build of the version on it
   uv run tools/store.py submit         # sends the version to App Review
 Add --mac to any of the last four for the Mac version (Mac Catalyst, same record): its own texts, review notes,
 mac-*.png screenshots (tools/mac-shots.sh) and build. The name, subtitle, category and age rating are shared.
 
 The app record itself is created once by hand in App Store Connect: the API can't create apps. App Privacy is a web
-form too; the answer is "Data Not Collected". Idempotent: run it again after changing the text below. The review
-contact is copied from bucketmark's review details, so it is never written here."""
+form too; the answer is "Data Not Collected". Idempotent: run it again after changing the text below. Set the Orbit review contact in App Store Connect before updating review notes."""
 
+import argparse
 import base64
 import hashlib
 import json
@@ -34,8 +34,6 @@ _local = Path("~/.appstoreconnect/orbit.env").expanduser()
 _env = dict(line.split("=", 1) for line in _local.read_text().split("\n") if "=" in line and not line.startswith("#")) if _local.exists() else {}
 KEY_ID = os.environ.get("ASC_KEY_ID") or _env.get("ASC_KEY_ID", "").strip()
 ISSUER = os.environ.get("ASC_ISSUER_ID") or _env.get("ASC_ISSUER_ID", "").strip()
-if not KEY_ID or not ISSUER:
-    sys.exit("set ASC_KEY_ID and ASC_ISSUER_ID, or put them in ~/.appstoreconnect/orbit.env")
 KEY = Path(f"~/.appstoreconnect/private_keys/AuthKey_{KEY_ID}.p8").expanduser()
 TEAM = "6U58AKY6F8"
 BUNDLE = "dev.cobanov.orbit"
@@ -46,24 +44,25 @@ if MAC:
     sys.argv.remove("--mac")
 PLATFORM = "MAC_OS" if MAC else "IOS"
 KEYCHAIN = Path("~/Library/Keychains/cobanov-signing.keychain-db").expanduser()
-BUCKETMARK = "6787063089"  # whose review contact is copied
-VERSION = "1.1.3"
+VERSION = "1.1.4"
 SITE = "https://orbit.cobanov.dev"
 
 TEXT = {
     "en-US": {
         "name": "orbit: 3D Model Viewer",
-        "whatsNew": "Explore the animated Turbine, inspect meshes in Material, Clay or Wireframe and switch between six camera angles. Orbit now uses English on every device.",
+        "whatsNew": "Explore eight offline sample models. Resize the gallery, play animation clips and inspect materials or point clouds.",
         "subtitle": "Meshes, scans and animations",
-        "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,animation,blender,wireframe,cad,inspect,mesh",
-        "promo": "Inspect a 3D model in studio light, turn on wireframe or play its animations. Models open locally on your device.",
-        "description": f"""Open 3D models from Files, Mail or AirDrop. Select a model with its textures or open a ZIP to keep folders together.
+        "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,wireframe,cad,texture,inspect,point cloud,print",
+        "promo": "Open a model, inspect its textures and scrub through its animations. Try all eight sample models offline.",
+        "description": f"""Open a 3D file from Files, Mail or AirDrop. Select the model and its textures together, or open a ZIP to keep the folders intact.
 
-Try the included camera. Play Focus to extend the lens, switch to Spin to turn it around, or pause and inspect the mesh. Drag to orbit, pinch to zoom and double-tap to reset the view.
+Drag to orbit and pinch to zoom. Switch between Material, Clay and Wireframe to inspect a mesh. Pause an animation, scrub through it or play several clips in sequence.
 
-Orbit 1.1 previews GLB, glTF, OBJ with MTL, STL, USDZ, 3MF, PLY, compatible FBX, STEP and IGES files. CAD surfaces are converted to triangles for viewing. On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.
+Explore eight included models. Unfold the solar panels on Satellite, inspect the printed faceplate on Pulse, or look at Caldera as a cloud of colored points.
 
-Your files stay on this device. Clear recent models in Settings. No sign-in, ads or purchases.
+Orbit previews GLB, glTF, OBJ with MTL, STL, USDZ, 3MF, PLY, compatible FBX, STEP and IGES files. CAD surfaces are converted to triangles for viewing. On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.
+
+Models open locally. Use Settings to clear your recent files. No account, ads or in-app purchases.
 
 For noncommercial use under PolyForm Noncommercial 1.0.0.
 License and credits at {SITE}/license
@@ -72,11 +71,19 @@ Privacy policy at {SITE}/privacy""",
 }
 MAC_TEXT = {locale: t | {"description": t["description"]
     .replace("Files, Mail or AirDrop", "Finder, Mail or AirDrop")
-    .replace("pinch to zoom and double-tap", "scroll to zoom and double-click")
+    .replace("pinch to zoom", "scroll to zoom")
     .replace(" On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.", "")}
     for locale, t in TEXT.items()}
-REVIEW_NOTES = f"""No account, ads or purchases. Open Camera under Sample to play Focus and Spin. Drag to rotate, select a clip or scrub the timeline. Use Open Model for local files, including USDZ, 3MF, ZIP or OBJ and textures. The developer created the sample. The local viewer bundles its own resources. No models are uploaded. License and library notices at {SITE}/license."""
-MAC_REVIEW_NOTES = REVIEW_NOTES + " On Mac Catalyst, use File > Open or drag a model onto the window."
+COMMON_REVIEW = """Orbit is an offline 3D file viewer. No account, special hardware, subscription or purchase is needed. All eight original samples are included in the app.
+
+1. Under Sample models, open Satellite. Use the clip menu to select Deploy or Track, then pause and scrub. Open Turbine and switch to Clay or Wireframe. Info shows geometry details.
+2. Open Pulse to try a ZIP containing OBJ, MTL and two PNG textures. Gearset shows a multi-part 3MF, Caldera a colored PLY point cloud, Helix an STL and Lumen a USDZ.
+3. Open Model accepts local files. For assets with dependencies, select the files together or open a ZIP. STEP and IGES are triangulated locally. The extended readers use bundled WebKit content. No model is sent to a server.
+4. Settings includes theme, Clear Recents, developer links, privacy and license details. Use Snapshot in the viewer to share an image. This build also improves multi-file drops, error recovery and large mesh handling."""
+REVIEW_NOTES = COMMON_REVIEW + """
+5. Rotate an iPad to see the gallery rearrange. On a compatible physical device, open Lumen and choose View in AR. Quick Look uses the camera for this optional feature. Tap Done above the preview to return to Lumen. You can open AR again without reopening the model."""
+MAC_REVIEW_NOTES = COMMON_REVIEW + """
+5. Resize the window to see the gallery rearrange. Use File > Open or drag a model from Finder. The sandbox client entitlement allows the WebKit process to start. The embedded viewer loads its code and model data locally."""
 AGE = dict.fromkeys(("alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons",
                      "medicalOrTreatmentInformation", "profanityOrCrudeHumor", "sexualContentGraphicAndNudity",
                      "sexualContentOrNudity", "horrorOrFearThemes", "matureOrSuggestiveThemes", "violenceCartoonOrFantasy",
@@ -90,6 +97,8 @@ SHOT_SETS = {"mac": "APP_DESKTOP"} if MAC else {"iphone": "APP_IPHONE_67", "ipad
 
 
 def api(method, path, body=None, data=None, url=None, ok404=False):
+    if not KEY_ID or not ISSUER:
+        sys.exit("Missing App Store Connect credentials")
     token = jwt.encode({"iss": ISSUER, "iat": int(time.time()), "exp": int(time.time()) + 1100,
                         "aud": "appstoreconnect-v1"}, KEY.read_text(), algorithm="ES256", headers={"kid": KEY_ID})
     headers = {} if url else {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
@@ -204,6 +213,12 @@ def listing(app):
         for field, limit in (("name", 30), ("subtitle", 30), ("keywords", 100), ("promo", 170), ("description", 4000), ("whatsNew", 4000)):
             assert len(t[field]) <= limit, f"{locale} {field}: {len(t[field])} > {limit}"
     v = version(app)
+    # The first App Store release has no What's New field.
+    history = api("GET", f"/v1/apps/{app}/appStoreVersions?filter[platform]={PLATFORM}&limit=200")["data"]
+    published_states = {"READY_FOR_SALE", "REPLACED_WITH_NEW_VERSION",
+                        "DEVELOPER_REMOVED_FROM_SALE", "REMOVED_FROM_SALE"}
+    is_update = any(i["id"] != v["id"] and i["attributes"]["appStoreState"] in published_states
+                    for i in history)
     patch("appStoreVersions", v["id"], {"versionString": VERSION, "copyright": f"{time.gmtime().tm_year} Mert Cobanov",
                                         "releaseType": "AFTER_APPROVAL"})
     info = next(i for i in api("GET", f"/v1/apps/{app}/appInfos")["data"]
@@ -214,7 +229,7 @@ def listing(app):
         upsert_locale(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations", "appStoreVersionLocalizations",
                       "appStoreVersions", v["id"], locale,
                       {"description": t["description"], "keywords": t["keywords"], "promotionalText": t["promo"],
-                       "whatsNew": t["whatsNew"],
+                       **({"whatsNew": t["whatsNew"]} if is_update else {}),
                        "supportUrl": f"{SITE}/support", "marketingUrl": SITE})
         print(f"{locale}: name, subtitle, description, keywords, links")
     patch("appInfos", info["id"], rels={
@@ -229,17 +244,14 @@ def listing(app):
 
 
 def review(version_id):
-    theirs = first(f"/v1/apps/{BUCKETMARK}/appStoreVersions?filter[platform]=IOS&limit=1")
-    contact = first(f"/v1/appStoreVersions/{theirs['id']}/appStoreReviewDetail")["attributes"]
-    attrs = {k: contact[k] for k in ("contactFirstName", "contactLastName", "contactPhone", "contactEmail")}
-    attrs |= {"demoAccountRequired": False, "notes": MAC_REVIEW_NOTES if MAC else REVIEW_NOTES}
     mine = api("GET", f"/v1/appStoreVersions/{version_id}/appStoreReviewDetail", ok404=True)
-    if mine and mine.get("data"):
-        patch("appStoreReviewDetails", mine["data"]["id"], attrs)
-    else:
-        api("POST", "/v1/appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": attrs,
-            "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_id}}}}})
-    print("review details: done")
+    detail = (mine or {}).get("data")
+    fields = ("contactFirstName", "contactLastName", "contactPhone", "contactEmail")
+    if not detail or not all(detail["attributes"].get(k) for k in fields):
+        sys.exit("Set the Orbit review contact in App Store Connect first.")
+    patch("appStoreReviewDetails", detail["id"],
+          {"demoAccountRequired": False, "notes": MAC_REVIEW_NOTES if MAC else REVIEW_NOTES})
+    print("review notes updated")
 
 
 def price_and_territories(app):
@@ -265,34 +277,81 @@ def price_and_territories(app):
     print(f"territories: all {len(territories)}")
 
 
+def replace_shots(set_id, images):
+    path = f"/v1/appScreenshotSets/{set_id}"
+    old = api("GET", path + "/appScreenshots")["data"]
+    ready = {row["attributes"].get("sourceFileChecksum"): row["id"] for row in old
+             if row["attributes"]["assetDeliveryState"]["state"] == "COMPLETE"}
+    if len(old) + len(images.keys() - ready.keys()) > 10:
+        sys.exit("Insufficient free slots to verify replacements. Existing images kept.")
+    for digest, (name, data) in images.items():
+        if digest in ready:
+            continue
+        shot = api("POST", "/v1/appScreenshots", {"data": {"type": "appScreenshots", "attributes": {
+            "fileName": name, "fileSize": len(data)}, "relationships": {"appScreenshotSet": {"data": {
+                "type": "appScreenshotSets", "id": set_id}}}}})["data"]
+        for op in shot["attributes"]["uploadOperations"]:
+            req = urllib.request.Request(op["url"], method=op["method"],
+                                         data=data[op["offset"]:op["offset"] + op["length"]],
+                                         headers={h["name"]: h["value"] for h in op["requestHeaders"]})
+            with urllib.request.urlopen(req, timeout=90) as response:
+                response.read()
+        patch("appScreenshots", shot["id"], {"uploaded": True, "sourceFileChecksum": digest})
+        ready[digest] = shot["id"]
+
+    ids = [ready[digest] for digest in images]
+    for _ in range(60):
+        rows = api("GET", path + "/appScreenshots")["data"]
+        complete = {row["id"]: row["attributes"].get("sourceFileChecksum") for row in rows
+                    if row["attributes"]["assetDeliveryState"]["state"] == "COMPLETE"}
+        if all(complete.get(ready[digest]) == digest for digest in images):
+            break
+        time.sleep(3)
+    else:
+        sys.exit("Replacement images did not finish processing. Existing images kept.")
+    for row in old:
+        if row["id"] not in ids:
+            api("DELETE", "/v1/appScreenshots/" + row["id"])
+    api("PATCH", path + "/relationships/appScreenshots",
+        {"data": [{"type": "appScreenshots", "id": shot_id} for shot_id in ids]})
+    if [row["id"] for row in api("GET", path + "/appScreenshots")["data"]] != ids:
+        sys.exit("Check screenshot order in App Store Connect.")
+
+
 def shots(version_id, folder):
+    from PIL import Image
+    sizes = {"iphone": (1320, 2868), "ipad": (2064, 2752), "mac": (2880, 1800)}
+    plans = []
     for loc in api("GET", f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations")["data"]:
         locale = loc["attributes"]["locale"]
         source = Path(folder) / locale
         if locale == "en-US" and not source.is_dir():
-            source = Path(folder)  # Existing English captures use a flat folder.
-        sets = {s["attributes"]["screenshotDisplayType"]: s["id"]
-                for s in api("GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")["data"]}
+            source = Path(folder)
         for prefix, kind in SHOT_SETS.items():
-            files = sorted(source.glob(f"{prefix}-*.png"))
-            if not files:
-                continue
-            set_id = sets.get(kind) or api("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {
-                "screenshotDisplayType": kind}, "relationships": {"appStoreVersionLocalization": {"data": {
-                    "type": "appStoreVersionLocalizations", "id": loc["id"]}}}}})["data"]["id"]
-            for old in api("GET", f"/v1/appScreenshotSets/{set_id}/appScreenshots")["data"]:
-                api("DELETE", f"/v1/appScreenshots/{old['id']}")
-            for f in files:
-                data = f.read_bytes()
-                shot = api("POST", "/v1/appScreenshots", {"data": {"type": "appScreenshots", "attributes": {
-                    "fileName": f.name, "fileSize": len(data)}, "relationships": {"appScreenshotSet": {"data": {
-                        "type": "appScreenshotSets", "id": set_id}}}}})["data"]
-                for op in shot["attributes"]["uploadOperations"]:
-                    req = urllib.request.Request(op["url"], method=op["method"], data=data[op["offset"]:op["offset"] + op["length"]],
-                                                 headers={h["name"]: h["value"] for h in op["requestHeaders"]})
-                    urllib.request.urlopen(req).read()
-                patch("appScreenshots", shot["id"], {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()})
-            print(f"{loc['attributes']['locale']} {kind}: {len(files)} screenshots")
+            images = {}
+            for file in sorted(source.glob(f"{prefix}-*.png")):
+                with Image.open(file) as image:
+                    if image.format != "PNG" or image.size != sizes[prefix]:
+                        sys.exit(f"Unexpected screenshot format or dimensions: {file.name}")
+                    image.load()
+                data = file.read_bytes()
+                digest = hashlib.md5(data).hexdigest()
+                if digest in images:
+                    sys.exit(f"Duplicate screenshot: {file.name}")
+                images[digest] = (file.name, data)
+            if images:
+                plans.append((loc["id"], kind, images))
+    if not plans:
+        sys.exit("No matching PNG screenshots found.")
+    for loc_id, kind, images in plans:
+        sets = {s["attributes"]["screenshotDisplayType"]: s["id"]
+                for s in api("GET", f"/v1/appStoreVersionLocalizations/{loc_id}/appScreenshotSets")["data"]}
+        set_id = sets.get(kind) or api("POST", "/v1/appScreenshotSets", {"data": {
+            "type": "appScreenshotSets", "attributes": {"screenshotDisplayType": kind},
+            "relationships": {"appStoreVersionLocalization": {"data": {
+                "type": "appStoreVersionLocalizations", "id": loc_id}}}}})["data"]["id"]
+        replace_shots(set_id, images)
+        print(f"{kind}: {len(images)} screenshots verified")
 
 
 def attach_build(app, version_id):
@@ -321,18 +380,26 @@ def submit(app, version_id):
     print(f"{PLATFORM} version {VERSION} sent to App Review (submission {sub})")
 
 
-if __name__ == "__main__":
-    command = sys.argv[1] if len(sys.argv) > 1 else ""
-    if command == "setup":
-        setup()
-        sys.exit()
+def main(argv):
+    parser = argparse.ArgumentParser(description="Manage Orbit in App Store Connect")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("setup", "listing", "build", "submit"):
+        commands.add_parser(name)
+    commands.add_parser("shots").add_argument("folder", type=Path)
+    args = parser.parse_args(argv)
+    if args.command == "setup":
+        return setup()
     app = app_id()
-    if command == "build":
+    if args.command == "build":
         attach_build(app, version(app)["id"])
-    elif command == "submit":
+    elif args.command == "submit":
         submit(app, version(app)["id"])
-    else:
-        vid = listing(app)
+    elif args.command == "shots":
+        shots(version(app)["id"], args.folder)
+    elif args.command == "listing":
+        listing(app)
         price_and_territories(app)
-        if command == "shots":
-            shots(vid, sys.argv[2])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

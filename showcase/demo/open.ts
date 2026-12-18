@@ -1,4 +1,4 @@
-import {ACCEPT, bindDrop, mainFile} from '../../desktop/src/files.js'
+import {ACCEPT, bindDrop, modelSelection} from '../../desktop/src/files.js'
 import * as library from '../../desktop/src/library.js'
 
 const input = document.querySelector<HTMLInputElement>('#model-files')!
@@ -13,14 +13,15 @@ function report(message='Could not read the selection. Try choosing a file or ZI
 
 async function open(files:Selection){
   if(button.disabled)return
-  const main = mainFile(files)
+  files = modelSelection(files)
+  const main = files[0]
   if(!main)return report('Choose a 3D model or a ZIP, including any textures.')
   button.disabled = true
   feedback.textContent = 'Opening locally…'
   try {
     const name = main.name.split('/').pop().replace(/\.[^.]+$/, '')
     const item = await library.add(name,main,files)
-    if(item.files){
+    if(item){
       location.assign('/app/#local='+item.id)
       return
     }

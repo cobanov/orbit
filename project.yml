@@ -17,8 +17,8 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-    MARKETING_VERSION: "1.1.3"
-    CURRENT_PROJECT_VERSION: "14"
+    MARKETING_VERSION: "1.1.4"
+    CURRENT_PROJECT_VERSION: "17"
 targets:
   Orbit:
     type: application
@@ -146,3 +146,21 @@ targets:
         MACOSX_DEPLOYMENT_TARGET: "26.0"
         SUPPORTS_MACCATALYST: YES
         GENERATE_INFOPLIST_FILE: YES
+  OrbitUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Orbit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.orbit.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Orbit
+schemes:
+  OrbitPreviewTests:
+    build:
+      targets:
+        Orbit: all
+    test:
+      targets: [OrbitUITests]

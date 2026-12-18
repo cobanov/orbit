@@ -3,12 +3,41 @@ import QuickLook
 import WebKit
 #if !targetEnvironment(macCatalyst)
 import ARKit
-#endif
 
-struct USDPreview: UIViewControllerRepresentable {
-    #if !targetEnvironment(macCatalyst)
-    static var supported: Bool { ARWorldTrackingConfiguration.isSupported }
-    #endif
+struct ARPreviewButton: View {
+    let url: URL
+    @State private var isPresented = false
+
+    static var supported: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        ProcessInfo.processInfo.arguments.contains("-testARPreview")
+        #else
+        ARWorldTrackingConfiguration.isSupported
+        #endif
+    }
+
+    var body: some View {
+        Button("View in AR", systemImage: "arkit") { isPresented = true }
+            .buttonStyle(.borderedProminent)
+            .sheet(isPresented: $isPresented) {
+                VStack(spacing: 0) {
+                    // Keep the exit outside Quick Look, even when its controls are hidden.
+                    Button("Done") { isPresented = false }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("closeARPreview")
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.horizontal)
+                        .padding(.vertical, 8)
+                    USDPreview(url: url)
+                }
+                .presentationDragIndicator(.visible)
+            }
+    }
+}
+
+private struct USDPreview: UIViewControllerRepresentable {
     let url: URL
     func makeCoordinator() -> Document { Document(url: url) }
     func makeUIViewController(context: Context) -> QLPreviewController {
@@ -23,20 +52,19 @@ struct USDPreview: UIViewControllerRepresentable {
         init(url: URL) { self.url = url }
         func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
         func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
-            #if targetEnvironment(macCatalyst)
-            url as NSURL
-            #else
             ARQuickLookPreviewItem(fileAt: url)
-            #endif
         }
     }
 }
+
+#endif
 
 /// Serve the same offline renderer on Apple platforms. Only selected files have numbered routes.
 struct ExtendedViewer: UIViewRepresentable {
     let source: ModelSource
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
+    // A model opened on launch can create the web view before the window adopts Orbit's theme.
+    @AppStorage("darkTheme") private var darkTheme = true
 
     func makeCoordinator() -> LocalFiles { LocalFiles(source: source, dismiss: dismiss) }
     func makeUIView(context: Context) -> WKWebView {
@@ -48,7 +76,7 @@ struct ExtendedViewer: UIViewRepresentable {
         }
         let entries = handler.urls.enumerated().map { ["name": $0.element.lastPathComponent, "path": "imports/\($0.offset)"] }
         let json = String(decoding: (try? JSONEncoder().encode(entries)) ?? Data(), as: UTF8.self)
-        let script = "window.orbitFiles=\(json);window.orbitDark=\(scheme == .dark);"
+        let script = "window.orbitFiles=\(json);window.orbitDark=\(darkTheme);"
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: config)
         view.scrollView.isScrollEnabled = false
@@ -84,19 +112,34 @@ struct ExtendedViewer: UIViewRepresentable {
                 file = urls[i]
                 mime = "application/octet-stream"
             } else {
-                let types = ["html":"text/html","css":"text/css","js":"text/javascript","wasm":"application/wasm","png":"image/png"]
+                let types = ["html":"text/html","css":"text/css","js":"text/javascript","wasm":"application/wasm",
+                             "png":"image/png","svg":"image/svg+xml","woff2":"font/woff2"]
                 guard let type = types[url.pathExtension], !path.contains("..") else { task.didFailWithError(URLError(.badURL)); return }
                 file = Bundle.main.resourceURL?.appendingPathComponent("dist").appendingPathComponent(path)
                 mime = type
             }
             guard let file, let data = try? Data(contentsOf: file, options: .mappedIfSafe),
-                  let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: [
-                    "Content-Type": mime, "Access-Control-Allow-Origin":"*", "Content-Length":String(data.count)
-                  ]) else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
+                  let response = response(url, mime: mime, size: data.count) else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
             task.didReceive(response)
             task.didReceive(data)
             task.didFinish()
         }
+        private func response(_ url: URL, mime: String, size: Int) -> HTTPURLResponse? {
+            var headers = ["Content-Type": mime, "Access-Control-Allow-Origin": "*", "Content-Length": String(size)]
+            #if targetEnvironment(macCatalyst)
+            // WebKit needs a network process on Mac. Keep all viewer resources local.
+            if mime == "text/html" {
+                headers["Content-Security-Policy"] = [
+                    "default-src orbit-local: blob: data:",
+                    "script-src orbit-local: blob: 'wasm-unsafe-eval'",
+                    "style-src orbit-local: 'unsafe-inline'",
+                    "object-src 'none'", "base-uri 'none'", "form-action 'none'"
+                ].joined(separator: "; ")
+            }
+            #endif
+            return HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: headers)
+        }
+
         func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
     }
 }
