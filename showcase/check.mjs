@@ -67,6 +67,26 @@ try {
     const v=window.orbitViewer
     return v.canvas.clientWidth===390 && v.camera.position.distanceTo(v.home.position)<.001
   }))
+  // Small RGB fixtures encoded with Google Draco. Both geometries contain
+  // three positions and a mid-green channel encoded as an unsigned byte.
+  const triangle='RFJBQ08CAgEBAAAAAwEBAQAAAQf/AREBAQAC/wAAAAAAAQAJAwAAAAECAgMAAQEAAIA/AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAABAQEACQdVFROtKgP1b4EA/wAA/wEhAAAAAP8AAAA='
+  const cloud='RFJBQ08CAwAAAAADAAAAAQIACQMAAAICAwABAAEAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAAAAAAQEACQNVFRetKgMEcIER+AcA+A8AAAAAAP8AAAA='
+  const draco = await page.evaluate(async ({triangle,cloud})=>{
+    const v=window.orbitViewer
+    const glb=await (await fetch('/demo/Turbine.glb')).blob()
+    await v.load([{name:'compressed.glb',blob:glb}])
+    const result=[v.stats.extensions.includes('KHR_draco_mesh_compression'),v.stats.triangles]
+    for(const base64 of [triangle,cloud]){
+      const bytes=Uint8Array.from(atob(base64),ch=>ch.charCodeAt(0))
+      await v.load([{name:'shape.DRC',blob:new Blob([bytes])}])
+      const colors=v.model.geometry.getAttribute('color')
+      const green=Math.max(...[0,1,2].map(i=>colors.getY(i)))
+      result.push([v.stats.format,v.stats.vertices,v.stats.triangles,!!v.model.isPoints,Math.round(green*1000)])
+    }
+    return result
+  },{triangle,cloud})
+  assert.deepEqual(draco,[true,71884,['DRC',3,1,false,216],['DRC',3,0,true,216]])
+
   // Finish an older load last and ensure Clear removes the active model.
   const race = await page.evaluate(async () => {
     const viewer = window.orbitViewer

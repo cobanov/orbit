@@ -30,7 +30,7 @@ riglenmişse animasyonlarını oynatır. Başka bir şey yapmaz. Sadelik bucketm
 
 ## v1.1 (sonra)
 
-- Draco sıkıştırmalı modeller (DracoSwift eklentisi).
+- [x] Draco sıkıştırmalı GLB ve glTF dosyaları, bağımsız DRC ağları ve nokta bulutları (1.1.5).
 - AR: modeli odaya koy (ARKit + aynı sahne).
 - Dosyalar'da Quick Look önizlemesi (uzantı).
 - Sketchfab'ın `.zip` glTF paketleri (gltf + bin + dokular).

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "vite build && node compress-turbine.mjs"
   },
   "dependencies": {
     "lucide-react": "0.468.0",
@@ -12,6 +12,10 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "draco3dgltf": "^1.5.9",
     "playwright-core": "^1.66.0",
     "vite": "^8.4.1"
   }

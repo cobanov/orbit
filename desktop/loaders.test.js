@@ -25,6 +25,16 @@ test("text and binary STL", async () => {
   for (const file of [text, binary.buffer]) assert.equal((await open("shape.stl", file)).stats.triangles, 1);
 });
 
+import { ACCEPT, mainFile } from "./src/files.js";
+
+test("DRC is selectable and invalid Draco files fail before decoding", async () => {
+  assert.ok(ACCEPT.split(",").includes(".drc"));
+  assert.equal(mainFile([{name:"side.bin"},{name:"scan.DRC"}]).name,"scan.DRC");
+  assert.deepEqual(modelSelection([{name:"scan.DRC"},{name:"side.bin"}]),[{name:"scan.DRC"}]);
+  await assert.rejects(open("scan.drc","bad"), /Draco geometry/);
+  await assert.rejects(open("scan.zip",zipSync({"data/mesh.DRC":strToU8("DRACO")})), /Draco geometry/);
+});
+
 import { zipSync, strToU8 } from "fflate";
 import { localFile, unpack } from "./src/formats.js";
 

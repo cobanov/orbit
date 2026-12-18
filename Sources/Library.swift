@@ -8,7 +8,7 @@ extension UTType {
     nonisolated static let obj = UTType("public.geometry-definition-format") ?? UTType(importedAs: "public.geometry-definition-format")
     nonisolated static let stl = UTType("public.standard-tesselated-geometry-format") ?? UTType(importedAs: "public.standard-tesselated-geometry-format")
     /// Everything orbit opens.
-    nonisolated static let extensions = ["glb","gltf","obj","stl","3mf","ply","usdz","step","stp","iges","igs","fbx","zip"]
+    nonisolated static let extensions = ["glb","gltf","obj","stl","3mf","ply","drc","usdz","step","stp","iges","igs","fbx","zip"]
     nonisolated static let extras = ["mtl","bin","png","jpg","jpeg","webp","ktx2","bmp"]
     nonisolated static let models: [UTType] = [.glb, .gltf, .obj, .stl, .zip, .usdz] + extensions.compactMap { UTType(filenameExtension: $0) }
     nonisolated static let selection = models + extras.compactMap { UTType(filenameExtension: $0) }
@@ -21,6 +21,35 @@ struct ModelSource: Hashable, Identifiable {
     let name: String
     let libraryID: UUID?
     var companions: [String] = []
+
+    // Inspect only the glTF manifest. A binary payload, texture or user label
+    // containing the extension name must not change the renderer.
+    @concurrent nonisolated static func usesDraco(_ url: URL) async -> Bool {
+        let ext = url.pathExtension.lowercased()
+        guard ext == "glb" || ext == "gltf",
+              let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return false }
+        let manifest: Data
+        if ext == "glb" {
+            guard data.count >= 20 else { return false }
+            func word(_ offset: Int) -> UInt32 {
+                data.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self)) }
+            }
+            let length = Int(word(12))
+            guard word(0) == 0x46546C67, word(4) == 2, Int(word(8)) == data.count,
+                  word(16) == 0x4E4F534A, length <= data.count - 20 else { return false }
+            manifest = data[20..<(20 + length)]
+        } else {
+            manifest = data
+        }
+        guard let info = try? JSONDecoder().decode(Manifest.self, from: manifest) else { return false }
+        let draco = "KHR_draco_mesh_compression"
+        return info.extensionsUsed?.contains(draco) == true || info.extensionsRequired?.contains(draco) == true
+    }
+
+    private nonisolated struct Manifest: Decodable {
+        let extensionsUsed: [String]?
+        let extensionsRequired: [String]?
+    }
 }
 
 /// The web and native galleries share a catalog and the same offline files.

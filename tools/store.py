@@ -44,21 +44,23 @@ if MAC:
     sys.argv.remove("--mac")
 PLATFORM = "MAC_OS" if MAC else "IOS"
 KEYCHAIN = Path("~/Library/Keychains/cobanov-signing.keychain-db").expanduser()
-VERSION = "1.1.4"
+VERSION = "1.1.5"
 SITE = "https://orbit.cobanov.dev"
 
 TEXT = {
     "en-US": {
         "name": "orbit: 3D Model Viewer",
-        "whatsNew": "Explore eight offline sample models. Resize the gallery, play animation clips and inspect materials or point clouds.",
+        "whatsNew": "Open Draco-compressed GLB and glTF models, plus standalone .drc meshes and colored point clouds. All decoding happens locally, even offline.",
         "subtitle": "Meshes, scans and animations",
-        "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,wireframe,cad,texture,inspect,point cloud,print",
+        "keywords": "obj,mtl,stl,glb,gltf,zip,ply,fbx,usdz,3mf,step,iges,wireframe,cad,draco,drc,point cloud,print",
         "promo": "Open a model, inspect its textures and scrub through its animations. Try all eight sample models offline.",
         "description": f"""Open a 3D file from Files, Mail or AirDrop. Select the model and its textures together, or open a ZIP to keep the folders intact.
 
 Drag to orbit and pinch to zoom. Switch between Material, Clay and Wireframe to inspect a mesh. Pause an animation, scrub through it or play several clips in sequence.
 
 Explore eight included models. Unfold the solar panels on Satellite, inspect the printed faceplate on Pulse, or look at Caldera as a cloud of colored points.
+
+Orbit opens Draco-compressed GLB and glTF models, including textures and animations. Open a standalone DRC file to inspect a mesh or a point cloud.
 
 Orbit previews GLB, glTF, OBJ with MTL, STL, USDZ, 3MF, PLY, compatible FBX, STEP and IGES files. CAD surfaces are converted to triangles for viewing. On compatible iPhones and iPads, open a USDZ directly to see it in your surroundings.
 
@@ -79,7 +81,7 @@ COMMON_REVIEW = """Orbit is an offline 3D file viewer. No account, special hardw
 1. Under Sample models, open Satellite. Use the clip menu to select Deploy or Track, then pause and scrub. Open Turbine and switch to Clay or Wireframe. Info shows geometry details.
 2. Open Pulse to try a ZIP containing OBJ, MTL and two PNG textures. Gearset shows a multi-part 3MF, Caldera a colored PLY point cloud, Helix an STL and Lumen a USDZ.
 3. Open Model accepts local files. For assets with dependencies, select the files together or open a ZIP. STEP and IGES are triangulated locally. The extended readers use bundled WebKit content. No model is sent to a server.
-4. Settings includes theme, Clear Recents, developer links, privacy and license details. Use Snapshot in the viewer to share an image. This build also improves multi-file drops, error recovery and large mesh handling."""
+4. Settings includes theme, Clear Recents, developer links, privacy and license details. Use Snapshot in the viewer to share an image. This build adds offline support for Draco-compressed GLB and glTF files and standalone .drc meshes and point clouds."""
 REVIEW_NOTES = COMMON_REVIEW + """
 5. Rotate an iPad to see the gallery rearrange. On a compatible physical device, open Lumen and choose View in AR. Quick Look uses the camera for this optional feature. Tap Done above the preview to return to Lumen. You can open AR again without reopening the model."""
 MAC_REVIEW_NOTES = COMMON_REVIEW + """

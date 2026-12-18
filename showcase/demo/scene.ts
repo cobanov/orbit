@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 
 // Broad reflection cards and narrow strip lights make small bevels readable on bare metal.
@@ -26,7 +27,9 @@ function studio(){
   return env
 }
 export async function buildScene(canvas:HTMLCanvasElement,signal:AbortSignal){
-  const file=await new GLTFLoader().loadAsync('/app/Turbine.glb')
+  const draco=new DRACOLoader().setDecoderPath('/app/decoders/draco/')
+  const file=await new GLTFLoader().setDRACOLoader(draco)
+    .loadAsync('/demo/Turbine.glb').finally(()=>draco.dispose())
   signal.throwIfAborted()
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'})
   renderer.toneMapping=T.ACESFilmicToneMapping

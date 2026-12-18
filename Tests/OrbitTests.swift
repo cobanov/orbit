@@ -89,6 +89,31 @@ struct LibraryTests {
         #expect(!STLLoader.fitsMemory(triangles: 12_000_000, physicalMemory: 4_000_000_000))
     }
 
+    @Test func dracoSelectionAndManifestRouting() async throws {
+        let drc = try await library.importFile(try write("DRACO", to: "in/scan.DRC"))
+        #expect(library.source(drc).url.lastPathComponent == "scan.DRC")
+        let marker = "KHR_draco_mesh_compression"
+        let gltf = try write(#"{"extensionsUsed":["KHR_draco_mesh_compression"]}"#, to: "in/model.GLTF")
+        #expect(await ModelSource.usesDraco(gltf))
+        let glb = try write("", to: "in/model.glb")
+        func binary(_ json: String, declared: UInt32? = nil) throws {
+            var bytes = Data(json.utf8)
+            while !bytes.count.isMultiple(of: 4) { bytes.append(32) }
+            let header: [UInt32] = [0x46546C67, 2, UInt32(20 + bytes.count),
+                                    declared ?? UInt32(bytes.count), 0x4E4F534A]
+            let data = header.withUnsafeBytes { Data($0) } + bytes
+            try data.write(to: glb)
+        }
+        try binary(#"{"extensionsRequired":["KHR_draco_mesh_compression"]}"#)
+        #expect(await ModelSource.usesDraco(glb))
+        try binary(#"{"extras":{"note":"\#(marker)"}}"#)
+        #expect(await !ModelSource.usesDraco(glb))
+        try binary("{}", declared: UInt32.max)
+        #expect(await !ModelSource.usesDraco(glb))
+        try Data([0,1,2]).write(to: glb)
+        #expect(await !ModelSource.usesDraco(glb))
+    }
+
     @Test func reopeningAnEditedExportShowsTheNewFile() async throws {
         // Same name, same number of bytes, new content: a re-export after moving one vertex.
         let item = try await library.importFile(try write("version-A", to: "export/chair.glb"))

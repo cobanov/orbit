@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { unzipSync } from "fflate";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
@@ -121,10 +122,38 @@ async function loadCAD(buffer, format) {
   return root;
 }
 
+// Standalone Draco can include point clouds. Use Three's full, locally bundled
+// decoder here, keeping the smaller glTF-specific decoder for GLB and glTF.
+let standaloneDraco;
+async function decodeDraco(buffer) {
+  if (buffer.byteLength < 11 || text(buffer.slice(0,5)) !== "DRACO") {
+    throw Error("This file does not contain Draco geometry.");
+  }
+  standaloneDraco ??= new DRACOLoader();
+  // Read raw values before sRGB conversion. Scanners export both 8-bit
+  // colors and floating-point colors in the range 0–1.
+  const geometry = await new Promise((resolve,reject) => {
+    standaloneDraco.decodeDracoFile(buffer, resolve, null, null, THREE.LinearSRGBColorSpace, reject);
+  });
+  const colors = geometry.getAttribute("color");
+  if (colors) {
+    const scale = colors.array.some(v => v > 1) ? 1/255 : 1;
+    const c = new THREE.Color();
+    for (let i = 0; i < colors.count; i++) {
+      c.fromBufferAttribute(colors,i).multiplyScalar(scale).convertSRGBToLinear();
+      colors.setXYZ(i,c.r,c.g,c.b);
+      if (colors.itemSize === 4) colors.setW(i,colors.getW(i)*scale);
+    }
+  }
+  return geometry;
+}
+
 async function parse(main, buffer, files, manager, format) {
   if (format === "OBJ") return obj(main,buffer,files,manager);
-  if (format === "PLY") {
-    const geometry = new PLYLoader(manager).parse(buffer);
+  if (format === "PLY" || format === "DRC") {
+    const geometry = format === "DRC" ? await decodeDraco(buffer) : new PLYLoader(manager).parse(buffer);
+    const position = geometry.getAttribute("position");
+    if (!position?.count || position.itemSize !== 3) throw Error("Missing 3D positions.");
     const vertexColors = !!geometry.getAttribute("color");
     if (!geometry.index) {
       geometry.computeBoundingSphere();
@@ -189,7 +218,7 @@ export async function extendedModel(main,buffer,files) {
         for (const value of Object.values(m)) if (value?.isTexture) textures.add(value);
       }
     });
-    if (!vertices || (!triangles && format !== "PLY")) throw Error("No geometry to display.");
+    if (!vertices || (!triangles && !root.isPoints)) throw Error("No geometry to display.");
     const clips = root.animations.map((clip,id)=>({id,name:clip.name || "Animation "+(id+1),duration:clip.duration,clip}));
     return {root,clips,stats:{format,fileName:nameOf(main.name),fileSize:main.blob.size,
       meshes,vertices,triangles,materials:materials.size,textures:textures.size,

@@ -20,6 +20,33 @@ struct GalleryLayout {
     }
 }
 
+/// Preserve the native viewer for ordinary single-file models, including older Recents.
+private struct SingleModelViewer: View {
+    let source: ModelSource
+    @Environment(Library.self) private var library
+    @State private var draco: Bool?
+
+    var body: some View {
+        Group {
+            if let draco {
+                if draco {
+                    ExtendedViewer(source: source)
+                        .toolbar(.hidden, for: .navigationBar)
+                        .onAppear { library.touch(source) }
+                } else {
+                    ViewerView(source: source)
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .task {
+            let compressed = await ModelSource.usesDraco(source.url)
+            if !Task.isCancelled { draco = compressed }
+        }
+    }
+}
+
 struct HomeView: View {
     @Environment(Library.self) private var library
     @Environment(Router.self) private var router
@@ -168,7 +195,7 @@ struct HomeView: View {
                         }
                         .onAppear { library.touch(source) }
                 } else {
-                    ViewerView(source: source)
+                    SingleModelViewer(source: source).id(source.id)
                 }
             }
         }

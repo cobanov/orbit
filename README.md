@@ -16,26 +16,26 @@ With the desktop and showcase dependencies installed, run `node showcase/gallery
 root to open each local file in Chrome and check its geometry, animations and textures. Add `--generate`
 to regenerate the six new models and their previews from [procedural geometry](showcase/models.mjs).
 
-## File support in 1.1.3
+## File support in 1.1.5
 
 | File | Preview |
 | --- | --- |
-| GLB, glTF | Meshes, textures and clips. Select external buffers and images together, or open a ZIP. |
+| GLB, glTF | Meshes, textures and clips, including Draco-compressed geometry. Select external buffers and images together, or open a ZIP. |
 | OBJ | Select the OBJ, MTL and texture files together. Standalone geometry opens with a neutral material. |
 | ZIP | First supported model, preserving relative paths. Up to 2,048 entries, 160 MiB per entry and 256 MiB total. Nested ZIPs are skipped. |
 | STL, 3MF | Print geometry. STL defaults to millimeters and Z up. 3MF uses its declared unit. Slicer presets are ignored. |
 | USDZ | 3D preview. Direct USDZ files also offer AR Quick Look on compatible physical iPhones and iPads. |
-| PLY | Meshes and point clouds, including vertex colors. |
+| PLY, DRC (Draco) | Meshes and point clouds, including vertex colors. |
 | FBX | Compatible geometry, materials and clips via Three.js. Default units are centimeters. |
 | STEP/STP, IGES/IGS | Triangulated CAD surfaces via local Open Cascade WebAssembly. No solid editing. |
 
 Use a ZIP for duplicate texture names in separate folders. The native Apple picker accepts a model plus its files.
-On Apple devices, simple assets use SceneKit and the extended readers use the bundled offline web renderer.
+On Apple devices, simple assets use SceneKit. Draco models and the extended formats use the bundled offline web renderer.
 Orbit uses English on every platform, regardless of the device language.
 Models, including their references, are read locally.
 
 Website: [orbit.cobanov.dev](https://orbit.cobanov.dev) · Try it in the browser: [orbit.cobanov.dev/app](https://orbit.cobanov.dev/app/)
-· Android and Windows: [latest release](https://github.com/cobanov/orbit/releases/latest)
+· [App Store](https://apps.apple.com/app/id6842773471) · Android and Windows: [latest release](https://github.com/cobanov/orbit/releases/latest)
 
 ## What's here
 

@@ -577,7 +577,7 @@ function closeInfo() {
 
 function openSettings() {
   if ($(".scrim")) return;
-  const version = "1.1.3";
+  const version = "1.1.5";
   const scrim = h(`
     <div class="scrim">
       <div class="dialog" role="dialog" aria-label="Settings">

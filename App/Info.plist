@@ -74,6 +74,7 @@
 				<string>dev.cobanov.orbit.iges</string>
 				<string>dev.cobanov.orbit.fbx</string>
 				<string>dev.cobanov.orbit.ply</string>
+				<string>dev.cobanov.orbit.drc</string>
 			</array>
 		</dict>
 	</array>
@@ -208,6 +209,24 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>ply</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.3d-content</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Draco geometry</string>
+			<key>UTTypeIdentifier</key>
+			<string>dev.cobanov.orbit.drc</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>drc</string>
 				</array>
 			</dict>
 		</dict>
